@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -7,16 +9,35 @@ class JavaWorkerService {
     'com.example.milliefront/java_cli',
   );
 
-  static Future<String> iniciarExtracao() async {
+  // Recebe os textos digitados na tela por parâmetro e já devolve a lista decodificada
+  static Future<List<dynamic>> iniciarExtracao({
+    required String origem,
+    required String destino,
+    required String dataIda,
+    required String dataVolta,
+  }) async {
     try {
-      final String? resposta = await _channel.invokeMethod<String>(
+      final String? respostaJson = await _channel.invokeMethod<String>(
         'enviarComando',
-        {'cmd': 'start'},
+        {
+          'cmd': 'start', // <-- vírgula adicionada
+          'origem': origem.trim(),
+          'destino': destino.trim(),
+          'dataIda': dataIda.trim(),
+          'dataVolta': dataVolta.trim(),
+        },
       );
-      return resposta ?? 'Sinal enviado sem mensagem de retorno.';
+
+      if (respostaJson == null || respostaJson.isEmpty) {
+        return [];
+      }
+
+      // Converte a String JSON enviada pelo FlutterBridge.java em uma Lista Dart
+      return jsonDecode(respostaJson) as List<dynamic>;
     } on PlatformException catch (e) {
       debugPrint('Erro ao acionar worker Java: ${e.code} - ${e.message}');
       rethrow;
     }
   }
 }
+ 

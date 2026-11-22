@@ -6,15 +6,7 @@ import io.flutter.plugin.common.MethodChannel
 
 // Importações das suas classes Java
 import main.Main
-import main.dto.GeckoItineraries
-import main.dto.GeckoOffers
-import main.dto.Gecko_Request
-import main.dto.Gecko_Response
-import main.dto.Transferencia_Boni
-import main.dto.Compra_Boni
-import main.dto.Adesao_Boni
-import main.dto.Cotacao
-import main.service.GeckoAPI
+import main.FlutterBridge
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.example.milliefront/java_cli"
@@ -30,9 +22,20 @@ class MainActivity : FlutterActivity() {
                 val comando = call.argument<String>("cmd") ?: ""
 
                 if (comando.equals("start", ignoreCase = true)) {
-                    // 2. Acorda a workerThread enviando o sinal de start
+                    // 2. Extrai os dados das TextBoxes enviados pelo Flutter
+                    val origem = call.argument<String>("origem") ?: ""
+                    val destino = call.argument<String>("destino") ?: ""
+                    val dataIda = call.argument<String>("dataIda") ?: ""
+                    val dataVolta = call.argument<String>("dataVolta") ?: ""
+
+                    // 3. Repassa os dados da pesquisa para o Main.java
+                    Main.setDadosPesquisa(origem, destino, dataIda, dataVolta)
+
+                    // 4. Guarda o 'result' para responder SÓ quando o Java terminar a busca
+                    FlutterBridge.setPendingResult(result)
+
+                    // 5. Acorda a workerThread enviando o sinal de start
                     Main.disparaStart()
-                    result.success("Comando '$comando' enviado ao worker Java")
                 } else {
                     result.error("COMANDO_INVALIDO", "Comando '$comando' não reconhecido", null)
                 }

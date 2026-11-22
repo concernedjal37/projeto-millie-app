@@ -8,6 +8,7 @@ import java.util.List;
 import io.github.cdimascio.dotenv.Dotenv;
 
 import java.util.Scanner;
+import java.sql.SQLException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -21,18 +22,26 @@ import main.dto.Transferencia_Boni;
 import main.dto.Compra_Boni;
 import main.dto.Adesao_Boni;
 import main.service.GeckoAPI;
+import main.FlutterBridge;
 import main.dto.Cotacao;
+import main.dto.Passagem;
 
 public class Main {
+    public static String origemPesquisa = "";
+    public static String destinoPesquisa = "";
+    public static String dataIdaPesquisa = "";
+    public static String dataVoltaPesquisa = "";
+    public static List<Passagem> lista_passagens = new ArrayList<>();
     private static final String HOST_TAILSCALE = "100.79.171.116"; 
     private static final String PORTA = "3306";
     private static final String BANCO = "Banco_da_Millie";
     // Extraindo chave Gecko API da variável de ambiente
     private static final Dotenv dotenv = Dotenv.configure()
-        .directory("/assets")
-        .filename(".env")
+        .directory("/")
+        .ignoreIfMalformed()
+        .ignoreIfMissing()
         .load();
-    private static final String MY_API_KEY = dotenv.get("GECKO_API_KEY");
+    //private static final String MY_API_KEY = dotenv.get("GECKO_API_KEY");
     private static final String USUARIO = dotenv.get("USER");
     private static final String SENHA = dotenv.get("PASSWORD");
     private static final Object lock = new Object();
@@ -41,7 +50,9 @@ public class Main {
         if (workerIniciado) return;
         workerIniciado = true;
         System.out.println("Iniciando programa");
-        // 1. THREAD de Trabalho (contínuo)
+        // -------------------------------------------------------------------------------------------------
+        // ===========================THREAD de Trabalho processamento PRINCIPAL ===========================
+        // -------------------------------------------------------------------------------------------------
         Thread workerThread = new Thread(() -> {
             // Iteração contínua para aguardar start (standby) e execução do trabalho
             while(true){
@@ -65,7 +76,7 @@ public class Main {
                 }
                 
                 // Lista os resultados encontrados
-                listItineraries(responseDTO.getData().getItineraries());
+                List<GeckoItineraries> itineraries = listItineraries(responseDTO.getData().getItineraries());
                 // Identifica o itinerário de menor preço em dinheiro
                 GeckoItineraries itinerary_menor_preco = encontraMenor(responseDTO.getData().getItineraries());
                 // extraindo valor do itinerario mais barato
@@ -140,7 +151,8 @@ public class Main {
                 double preco_passagem_milhas = 40000.0;
                 //=============================================================================================================
                 //Calculando valores chave
-                // 1º Valor por milheiro na agencia de origem (transferencia bonificada)
+                
+                // 1º Valor por milheiro na agencia de origem (transferencia bonificada)                
                 double valor_milheiro_transf = 0.0;
                 if(!lista_transferencias.isEmpty()){
                     int conta_promo = 0;
@@ -169,6 +181,7 @@ public class Main {
                             preco_passagem_milhas,
                             valor_milheiro_transf
                         );
+                        
 
                     }else{System.out.println("Não existe transferencias bonificadas para AZUL");}   
                 }else{System.out.println("Não existe promoções de transferencia bonificada");}
@@ -233,19 +246,27 @@ public class Main {
                         );
                     }else{System.out.println("Não existe cotação para AZUL");}
                 }else{System.out.println("Não existe lista de cotações no banco de dados.");}
-                
-                
+                sendPassagens(
+                    itineraries, 
+                    lista_passagens, 
+                    valor_milheiro_transf, 
+                    valor_milheiro_compra, 
+                    valor_milheiro_compra, 
+                    preco_passagem_milhas
+                );
+
         }
     });
         workerThread.start();
     }
-    // 2. THREAD de Controle (gatilho Start / Finish)
+    // THREAD de Controle (gatilho Start / Finish)
     public static void disparaStart() {
         synchronized (lock) {
             System.out.println("[Gatilho] sinal de start enviado");
             lock.notify();
         }
     }
+    // Função de extração de dados da API da GeckoAPI
     public static Gecko_Response scrapingData(){
         System.out.println("Estabelecendo Objeto de Request");
         // Intanciando Objetos de Request
@@ -283,6 +304,14 @@ public class Main {
             return response;
         }
     }
+    // Método para carregar as variáveis enviadas do flutter
+    public static synchronized void setDadosPesquisa(String origem, String destino, String dataIda, String dataVolta){
+        origemPesquisa = origem;
+        destinoPesquisa = destino;
+        dataIdaPesquisa = dataIda;
+        dataVoltaPesquisa = dataVolta;
+    }
+    // Função para estabelecer valores para a pesquisa de dados na GeckoAPI
     public static void setRequest(GeckoAPI geckoAPI, Gecko_Request requestDto){
         System.out.println("Estabelecendo Objeto de Request");
         System.out.println("""
@@ -297,10 +326,9 @@ public class Main {
             requestDto.setNumAdults(1);
             requestDto.setNumChildren(0);
             requestDto.setNumInfants(0);
-        
-
     }
-    public static void listItineraries(List<GeckoItineraries> itineraries){
+    // Função para Listagem de todos os itinerarios encontrados
+    public static List<GeckoItineraries> listItineraries(List<GeckoItineraries> itineraries){
         if(itineraries != null){
             for(GeckoItineraries itinerary : itineraries){
                 System.out.println("=".repeat(40));
@@ -330,9 +358,13 @@ public class Main {
                     System.out.println("=".repeat(40));
                 }
             }
+            return itineraries;
+        }else{
+            System.out.println("A lista de itinerarios está vazia");
+            return itineraries;
         }
-
     }
+    // Método de formatação de datas dentro do código (String -> date time)
     public static String formatDuration(String isoDuration){
         Duration duration = Duration.parse(isoDuration);
         Long hours = duration.toHours();
@@ -340,6 +372,7 @@ public class Main {
 
         return hours + " H " + minutes + " Min";
     }
+    // Função para encontrar o itinerário com menor valor dentre todos
     public static GeckoItineraries encontraMenor(List<GeckoItineraries> itineraries){
         GeckoItineraries itineraryBarato = null;
         double menorPreco = Double.MAX_VALUE;
@@ -358,23 +391,33 @@ public class Main {
         }
         return null;
     }
-    public static void extrairPromo_BD(List<Transferencia_Boni> transferencias, List<Compra_Boni> compras, List<Adesao_Boni> adesoes){
+    // Função de extração de dados de promoções de dentro do banco de dados
+    public static void extrairPromo_BD(List<Transferencia_Boni> transferencias, List<Compra_Boni> compras, List<Adesao_Boni> adesoes) {
         System.out.println("[SISTEMA] construindo ponto de acesso...");
-        // criando url de conexão ao Banco_da_Millie por meio do app Tailscale;
-        String url = "jdbc:mariadb://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG";
-       
-        System.out.println("[SISTEMA] extraindo dados de promoção no banco de dados Millie, promoções...");
-        // Extraindo dados da tabela de promoções de transferência bonificada do banco de dados
-        String sql ="""
-            select * from Verificar_Transferencia_Boni;
-        """;
+        
+        // Registra explicitamente o driver JDBC do MariaDB para a VM do Android
+        try {
+            Class.forName("org.mariadb.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            System.err.println("[ERRO FATAL] Driver JDBC do MariaDB não encontrado no APK: " + e.getMessage());
+            return;
+        }
 
-        System.out.println("[SISTEMA] extraindo dados de transferencias bonificadas");
-        try (Connection conection = DriverManager.getConnection(url);
-            PreparedStatement stmt = conection.prepareStatement(sql);
-            ResultSet resultado = stmt.executeQuery()){
+        // URL de conexão ao Banco_da_Millie via Tailscale
+        String url = "jdbc:mariadb://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG";
+
+        System.out.println("[SISTEMA] Conectando ao banco de dados Millie...");
+        
+        // Abre a conexão uma única vez e reutiliza nas 3 extrações
+        try (Connection connection = DriverManager.getConnection(url)) {
+
+            // [1/3] Transferências Bonificadas
+            String sqlTransferencia = "SELECT * FROM Verificar_Transferencia_Boni;";
+            System.out.println("[SISTEMA] extraindo dados de transferencias bonificadas");
+            try (PreparedStatement stmt = connection.prepareStatement(sqlTransferencia);
+                ResultSet resultado = stmt.executeQuery()) {
+                
                 while (resultado.next()) {
-                    // Lê linha por linha até não haver mais linhas para ler
                     int id = resultado.getInt("id");
                     String link = resultado.getString("link");
                     String origem = resultado.getString("plataforma_de_origem");
@@ -383,25 +426,24 @@ public class Main {
                     String destino = resultado.getString("plataforma_de_destino");
                     double percent_max = resultado.getDouble("percentual_MAX");
                     double percent_min = resultado.getDouble("percentual_MIN");
-                    // cria o objeto dos dados extraidos para adicionar a lista
-                    Transferencia_Boni obj = new Transferencia_Boni(id,link,origem,destino,percent_min,percent_max,valor_milheiro_origem,data_vencimento);
+
+                    Transferencia_Boni obj = new Transferencia_Boni(
+                        id, link, origem, destino, percent_min, percent_max, valor_milheiro_origem, data_vencimento
+                    );
                     transferencias.add(obj);
                 }
-            System.out.println("[SISTEMA] Extração completa [1/3] \n" + "=".repeat(50));
-
+                System.out.println("[SISTEMA] Extração completa [1/3]\n" + "=".repeat(50));
             } catch (Exception e) {
-            System.out.println("Erro ao extrair dados de transferência bonificada!! \n[ERRO] " + e);
+                System.err.println("Erro ao extrair dados de transferência bonificada!!\n[ERRO] " + e);
             }
 
-        sql = """
-            select * from Verificar_Compra_Boni;
-        """;
-        System.out.println("[SISTEMA] extraindo dados de compras bonificadas");
-        try (Connection conection = DriverManager.getConnection(url);
-            PreparedStatement stmt = conection.prepareStatement(sql);
-            ResultSet resultado = stmt.executeQuery()){
+            // [2/3] Compras Bonificadas
+            String sqlCompra = "SELECT * FROM Verificar_Compra_Boni;";
+            System.out.println("[SISTEMA] extraindo dados de compras bonificadas");
+            try (PreparedStatement stmt = connection.prepareStatement(sqlCompra);
+                ResultSet resultado = stmt.executeQuery()) {
+                
                 while (resultado.next()) {
-                    // Lê linha por linha até não haver mais linhas para ler
                     int id = resultado.getInt("id");
                     String link = resultado.getString("link");
                     String origem = resultado.getString("plataforma_de_origem");
@@ -409,86 +451,123 @@ public class Main {
                     double valor_milheiro_agencia = resultado.getDouble("valor_milheiro_agencia");
                     double percent_max = resultado.getDouble("percentual_MAX");
                     double percent_min = resultado.getDouble("percentual_MIN");
-                    // cria o objeto dos dados extraidos para adicionar a lista
-                    Compra_Boni obj = new Compra_Boni(id,link, origem, percent_min, percent_max, valor_milheiro_agencia,  data_vencimento);
+
+                    Compra_Boni obj = new Compra_Boni(
+                        id, link, origem, percent_min, percent_max, valor_milheiro_agencia, data_vencimento
+                    );
                     compras.add(obj);
                 }
-            System.out.println("[SISTEMA] Extração completa [2/3] \n" + "=".repeat(50));
+                System.out.println("[SISTEMA] Extração completa [2/3]\n" + "=".repeat(50));
+            } catch (Exception e) {
+                System.err.println("Erro ao extrair dados de compra bonificada!!\n[ERRO] " + e);
+            }
 
-        } catch (Exception e) {
-            System.out.println("Erro ao extrair dados de compra bonificada!! \n[ERRO] " + e);
-        }
-        sql = """
-            select * from Verificar_Adesao_Boni;
-        """;
-
-        System.out.println("[SISTEMA] extraindo dados de adesões bonificadas");
-        try (Connection conection = DriverManager.getConnection(url);
-            PreparedStatement stmt = conection.prepareStatement(sql);
-            ResultSet resultado = stmt.executeQuery()){
+            // [3/3] Adesões Bonificadas
+            String sqlAdesao = "SELECT * FROM Verificar_Adesao_Boni;";
+            System.out.println("[SISTEMA] extraindo dados de adesões bonificadas");
+            try (PreparedStatement stmt = connection.prepareStatement(sqlAdesao);
+                ResultSet resultado = stmt.executeQuery()) {
+                
                 while (resultado.next()) {
-                    // Lê linha por linha até não haver mais linhas para ler
                     int id = resultado.getInt("id");
                     String link = resultado.getString("link");
                     String origem = resultado.getString("plataforma_de_origem");
                     String data_vencimento = resultado.getString("data_limite");
                     double valor_milheiro_origem = resultado.getDouble("valor_milheiro_origem");
                     int quantidade_milhas = resultado.getInt("quantidade_milhas");
-                    // cria o objeto dos dados extraidos para adicionar a lista
-                    Adesao_Boni obj = new Adesao_Boni(id, link, origem, quantidade_milhas,  data_vencimento);
+
+                    Adesao_Boni obj = new Adesao_Boni(
+                        id, link, origem, quantidade_milhas, data_vencimento
+                    );
                     adesoes.add(obj);
                 }
-            System.out.println("[SISTEMA] Extração completa [3/3] \n" + "=".repeat(50));
+                System.out.println("[SISTEMA] Extração completa [3/3]\n" + "=".repeat(50));
+            } catch (Exception e) {
+                System.err.println("Erro ao extrair dados de adesão bonificada!!\n[ERRO] " + e);
+            }
 
-        } catch (Exception e) {
-            System.out.println("Erro ao extrair dados de adesão bonificada!! \n[ERRO] " + e);
+        } catch (SQLException e) {
+            System.err.println("[ERRO] Falha ao conectar ao Banco_da_Millie:\n[ERRO] " + e);
         }
-            
-        
-    }
-    public static List<Cotacao> extrairCota_BD(){
+        }
+    // Função de extração de dados de Cotações de dentro do banco de dados
+    public static List<Cotacao> extrairCota_BD() {
         List<Cotacao> cotacoes = new ArrayList<>();
-        // criando url de conexão ao Banco_da_Millie por meio do app Tailscale;
-        String url = "jdbc:mariadb://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG";
-        // Extraindo dados da tabela de promoções de transferência bonificada do banco de dados
-        String sql ="""
-            SELECT * from cotacoes;
-        """;
 
-        try (Connection conection = DriverManager.getConnection(url);
-            PreparedStatement stmt = conection.prepareStatement(sql);
-            ResultSet resultado = stmt.executeQuery()){
-                while (resultado.next()) {
-                    // Lê linha por linha até não haver mais linhas para ler
-                    int id = resultado.getInt("id");
-                    String plataforma = resultado.getString("plataforma");
-                    String agencia = resultado.getString("agencia");
-                    double valor_min = resultado.getDouble("valor_min");
-                    double valor_max = resultado.getDouble("valor_max");
-                    // cria o objeto dos dados extraidos para adicionar a lista
-                    Cotacao obj = new Cotacao(id, plataforma, agencia, valor_min, valor_max);
-                    cotacoes.add(obj);
-                }
+        try {
+            Class.forName("com.mysql.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            System.err.println("[ERRO FATAL] Driver JDBC não encontrado: " + e.getMessage());
+            return cotacoes;
+        }
+
+        String url = "jdbc:mysql://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG&useSSL=false";
+        String sql = "SELECT * FROM cotacoes;";
+
+        try (Connection connection = DriverManager.getConnection(url);
+            PreparedStatement stmt = connection.prepareStatement(sql);
+            ResultSet resultado = stmt.executeQuery()) {
+
+            while (resultado.next()) {
+                int id = resultado.getInt("id");
+                String plataforma = resultado.getString("plataforma");
+                String agencia = resultado.getString("agencia");
+                double valor_min = resultado.getDouble("valor_min");
+                double valor_max = resultado.getDouble("valor_max");
+
+                Cotacao obj = new Cotacao(id, plataforma, agencia, valor_min, valor_max);
+                cotacoes.add(obj);
+            }
         } catch (Exception e) {
-            System.out.println("Erro ao extrair dados de cotações de milhas!! \n[ERRO] " + e);
+            System.err.println("Erro ao extrair dados de cotações de milhas!!\n[ERRO] " + e);
         }
         return cotacoes;
     }
-    private static boolean avaliarOpcao(String nomeOpcao, double preco_passagem, double preco_passagem_milhas, double milheiro_Opcao) {
-        double preco_milheiro_passagem = (preco_passagem/preco_passagem_milhas)*1000.0;
-        double custo_opcao = (preco_passagem_milhas/1000.0) * milheiro_Opcao;
-        
-        // Nota: Se o objetivo é gastar MENOS, a opção é recomendada quando custoOpcao < custoReferencia.
-        // Mantive a lógica original (<), mas verifique se o sinal não deveria ser invertido (>).
-        boolean recomendada = custo_opcao < preco_passagem;
-        String status = recomendada ? "Opção recomendada" : "Opção não recomendada";
+    // Função para avaliar melhores opções para cada passagem aérea
+    private static boolean avaliarOpcao(String nomeOpcao, double preco_passagem, 
+        double preco_passagem_milhas, double milheiro_Opcao) {
+            // Calculando valores chave para avaliação
+            double preco_milheiro_passagem = (preco_passagem/preco_passagem_milhas)*1000.0;
+            double custo_opcao = (preco_passagem_milhas/1000.0) * milheiro_Opcao;
+            
+            // Nota: Se o objetivo é gastar MENOS, a opção é recomendada quando custoOpcao < preco_passagem.
+            boolean recomendada = custo_opcao < preco_passagem;
+            String status = recomendada ? "Opção recomendada" : "Opção não recomendada";
 
-        System.out.printf("%s - %s%n\n", nomeOpcao, status);
-        System.out.printf("Valor referência do milheiro na passagem %.2fn\n", preco_milheiro_passagem);
-        System.out.printf("Valor utilizando %s do milheiro na passagem %.2fn\n", nomeOpcao, milheiro_Opcao);
-        System.out.printf("Custo opcao %s = %.2f  |  Custo de referência = %.2f\n", nomeOpcao, custo_opcao, preco_passagem);
-        System.out.println("=".repeat(50));
-        return recomendada;
+            // impressão dos resultados no terminal / 
+            // possível troca para tambem salvar dados em lista de passagens para enviar ao flutter
+            System.out.printf("%s - %s%n\n", nomeOpcao, status);
+            System.out.printf("Valor referência do milheiro na passagem %.2fn\n", preco_milheiro_passagem);
+            System.out.printf("Valor utilizando %s do milheiro na passagem %.2fn\n", nomeOpcao, milheiro_Opcao);
+            System.out.printf("Custo opcao %s = %.2f  |  Custo de referência = %.2f\n", nomeOpcao, custo_opcao, preco_passagem);
+            System.out.println("=".repeat(50));
+
+            return recomendada;
     }
-
+    // Função para listar passagens e enviar para flutter
+    public static void sendPassagens(
+        List<GeckoItineraries> itineraries, 
+        List<Passagem> lista_passagens, 
+        double valor_milheiro_transf, 
+        double valor_milheiro_compra, 
+        double valor_cota, 
+        double preco_passagem_milhas){ 
+            // por equanto preco passagem milhas é constante
+            double preco_transf = 0.0;              
+            double preco_compra = 0.0;
+            double preco_cota = 0.0;
+            for (GeckoItineraries itinerario : itineraries) {
+                for (GeckoOffers offer : itinerario.getOffers()) {
+                    // O preco da passagem em milhas depois será retirado em cada oferta de itinerário
+                    preco_transf = (preco_passagem_milhas * valor_milheiro_transf)/1000.0;
+                    preco_compra = (preco_passagem_milhas * valor_milheiro_compra)/1000.0;
+                    preco_cota = (preco_passagem_milhas * valor_cota)/1000.0;
+                    Passagem passagem = new Passagem("GOL", itinerario.getOrigin(),itinerario.getDestination(), 
+                    offer.getTotal().getAmount(),preco_transf, preco_compra, preco_cota, itinerario.getDuration());
+                    lista_passagens.add(passagem);
+                }
+            }
+            String jsonFinal = new Gson().toJson(lista_passagens);
+            FlutterBridge.enviarRespostaParaFlutter(jsonFinal);
+    }
 }
