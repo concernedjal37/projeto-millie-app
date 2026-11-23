@@ -21,13 +21,17 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
-
+    sourceSets {
+        named("main") {
+            assets.srcDirs("src/main/assets")
+        }
+    }
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-
+    
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -43,7 +47,6 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
-
 flutter {
     source = "../.."
 }
@@ -53,7 +56,6 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-databind:2.22.3")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.22")
     implementation("com.fasterxml.jackson.core:jackson-core:2.22.3")
-
     // MariaDB JDBC removido e adicionado mySQL
     implementation("mysql:mysql-connector-java:5.1.49")
     // Dotenv

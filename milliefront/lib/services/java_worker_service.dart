@@ -15,6 +15,9 @@ class JavaWorkerService {
     required String destino,
     required String dataIda,
     required String dataVolta,
+    required int adultos,
+    required int criancas,
+    required int bebes,
   }) async {
     try {
       final String? respostaJson = await _channel.invokeMethod<String>(
@@ -25,6 +28,9 @@ class JavaWorkerService {
           'destino': destino.trim(),
           'dataIda': dataIda.trim(),
           'dataVolta': dataVolta.trim(),
+          'adultos': adultos,
+          'criancas': criancas,
+          'bebes': bebes,
         },
       );
 
@@ -40,4 +46,3 @@ class JavaWorkerService {
     }
   }
 }
- 

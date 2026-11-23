@@ -1,19 +1,22 @@
 package main;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-
-import io.github.cdimascio.dotenv.Dotenv;
-
+import android.content.Context;
+import java.io.InputStream;
+import java.util.Properties;
 import java.util.Scanner;
 import java.sql.SQLException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-
+// Minhas Classes de Objetos de transferência de dados (DTO)
 import main.dto.GeckoItineraries;
 import main.dto.GeckoOffers;
 import main.dto.Gecko_Request;
@@ -25,27 +28,32 @@ import main.service.GeckoAPI;
 import main.FlutterBridge;
 import main.dto.Cotacao;
 import main.dto.Passagem;
+import main.Main;
 
 public class Main {
     public static String origemPesquisa = "";
     public static String destinoPesquisa = "";
     public static String dataIdaPesquisa = "";
     public static String dataVoltaPesquisa = "";
+    public static int adultosPesquisa = 1;
+    public static int criancasPesquisa = 0;
+    public static int bebesPesquisa = 0;
     public static List<Passagem> lista_passagens = new ArrayList<>();
+    
     private static final String HOST_TAILSCALE = "100.79.171.116"; 
     private static final String PORTA = "3306";
     private static final String BANCO = "Banco_da_Millie";
-    // Extraindo chave Gecko API da variável de ambiente
-    private static final Dotenv dotenv = Dotenv.configure()
-        .directory("/")
-        .ignoreIfMalformed()
-        .ignoreIfMissing()
-        .load();
-    //private static final String MY_API_KEY = dotenv.get("GECKO_API_KEY");
-    private static final String USUARIO = dotenv.get("USER");
-    private static final String SENHA = dotenv.get("PASSWORD");
+
+    // Removido o 'final' para permitir o carregamento via AssetManager
+    public static String MY_API_KEY = "";
+    private static String USUARIO = "";
+    private static String SENHA = "";
+    // Variáveis para controle de processos Thread
     private static final Object lock = new Object();
     private static boolean workerIniciado = false;
+    //---------------------------------------------------------------------------------------------------
+    //=======================================Iínicio do Trabalho=========================================
+    //---------------------------------------------------------------------------------------------------
     public static synchronized void iniciarWorker() {
         if (workerIniciado) return;
         workerIniciado = true;
@@ -72,6 +80,7 @@ public class Main {
 
                 if (responseDTO == null || responseDTO.getData() == null || responseDTO.getData().getItineraries() == null) {
                     System.err.println("[ERRO] Aguardando novo comando...");
+                    FlutterBridge.devolverPassagens("[]");
                     continue; // Volta para o início do loop e aguarda novo start
                 }
                 
@@ -242,7 +251,7 @@ public class Main {
                             "Compra via cotação",
                             preco_passagem_barata,
                             preco_passagem_milhas,
-                            cota_azul.getValorMax()
+                            cota_azul.getValorMin()
                         );
                     }else{System.out.println("Não existe cotação para AZUL");}
                 }else{System.out.println("Não existe lista de cotações no banco de dados.");}
@@ -250,8 +259,8 @@ public class Main {
                     itineraries, 
                     lista_passagens, 
                     valor_milheiro_transf, 
-                    valor_milheiro_compra, 
-                    valor_milheiro_compra, 
+                    valor_milheiro_compra,
+                    cota_azul.getValorMin(),
                     preco_passagem_milhas
                 );
 
@@ -267,9 +276,15 @@ public class Main {
         }
     }
     // Função de extração de dados da API da GeckoAPI
-    public static Gecko_Response scrapingData(){
+    public static Gecko_Response scrapingData() {
+        // Garante que a chave carregada pelo AssetManager não está vazia antes de chamar a API
+        if (MY_API_KEY == null || MY_API_KEY.isEmpty()) {
+            System.err.println("[ERRO FATAL] MY_API_KEY não foi carregada do .env via AssetManager!");
+            return null;
+        }
+
         System.out.println("Estabelecendo Objeto de Request");
-        // Intanciando Objetos de Request
+        // Instanciando Objetos de Request
         GeckoAPI geckoAPI = new GeckoAPI();
         Gecko_Request requestDto = new Gecko_Request();
         // Set Valores para Objetos Request
@@ -277,55 +292,71 @@ public class Main {
         
         // Enviando Request para Gecko API
         System.out.println("Iniciando scraping...");
-        Gecko_Response response = geckoAPI.extrairDados(MY_API_KEY, requestDto); // Função de scrapping de dados API
-        if (response == null || response.getData() == null || response.getData().getItineraries() == null) {
-            System.err.println("[ERRO] Falha ao obter itinerários da API Gecko\n" + "=".repeat(40));
-            return null; // Volta para o início do loop e aguarda novo start
+        Gecko_Response response = geckoAPI.extrairDados(MY_API_KEY, requestDto);
+        
+        if (response == null) {
+            System.err.println("[ERRO] Resposta nula da API Gecko\n" + "=".repeat(40));
+            return null;
         }
-        // Imprimindo Resposta "Response" recebida do scraping de dados
+
+        // Imprimindo Resposta recebida do scraping de dados
         System.out.println("Request ID: " + response.getRequestId());
         System.out.println("Execution Time: " + response.getexecutionId());
         System.out.println("Not Found: " + response.getNotFound());
-        System.out.println("Link: " + response.getData().getUrl());
+        if (response.getData() != null) {
+            System.out.println("Link: " + response.getData().getUrl());
+        }
 
-        // Condicionamento para manipulação de dados
-        if (Boolean.TRUE.equals(response.getNotFound())){ // Responsta não encontrou dados para os parâmetros de request
-            System.out.println("[AVISO]Nenhum resultado encontrado para a pesquisa.");
-            return response;
-
-        }else if(response.getData() != null) {// Resposta com dados encontrados
-            System.out.println("[SISTEMA] Dados extraídos com sucesso:");
-            System.out.println("Fonte de Pesquisa: " + response.getData().getSource());
-            System.out.println("Tipo de Pesquisa: " + response.getData().getSearchType() + "*=*".repeat(50));
-            return response;
-
-        }else{ // Resposta não apresentou dado algum (provável erro no scrapping)
-            System.out.println("[ERRO] A resposta veio sem dados." + "*=*".repeat(50));
+        // 1. Verifica primeiro se a pesquisa simplesmente não encontrou voos
+        if (Boolean.TRUE.equals(response.getNotFound())) {
+            System.out.println("[AVISO] Nenhum resultado encontrado para a pesquisa.");
             return response;
         }
+
+        // 2. Verifica se os dados e itinerários vieram preenchidos
+        if (response.getData() != null && response.getData().getItineraries() != null) {
+            System.out.println("[SISTEMA] Dados extraídos com sucesso:");
+            System.out.println("Fonte de Pesquisa: " + response.getData().getSource());
+            System.out.println("Tipo de Pesquisa: " + response.getData().getSearchType() + "\n" + "*=*".repeat(50));
+            return response;
+        }
+
+        // 3. Caso contrário, houve falha na estrutura retornada
+        System.err.println("[ERRO] Falha ao obter itinerários da API Gecko (resposta sem dados).\n" + "=".repeat(40));
+        return null;
     }
     // Método para carregar as variáveis enviadas do flutter
-    public static synchronized void setDadosPesquisa(String origem, String destino, String dataIda, String dataVolta){
+    public static synchronized void setDadosPesquisa(String origem,
+            String destino,
+            String dataIda,
+            String dataVolta,
+            int adultos,
+            int criancas,
+            int bebes
+        ){
         origemPesquisa = origem;
         destinoPesquisa = destino;
         dataIdaPesquisa = dataIda;
         dataVoltaPesquisa = dataVolta;
+        adultosPesquisa = adultos;
+        criancasPesquisa = criancas;
+        bebesPesquisa = bebes;
+        
     }
     // Função para estabelecer valores para a pesquisa de dados na GeckoAPI
     public static void setRequest(GeckoAPI geckoAPI, Gecko_Request requestDto){
         System.out.println("Estabelecendo Objeto de Request");
-        System.out.println("""
-                               Set Valores de Objeto Request
-                               """ + "=".repeat(40));
+
+        System.out.println("Set Valores de Objeto Request\n" + "=".repeat(40));
             requestDto.setTarget("voegol.com.br");
             requestDto.setType("plp");
-            requestDto.setFrom("CNF");
-            requestDto.setTo("AJU");
-            requestDto.setDepartureDate("2026-12-23");
-            requestDto.setReturnDate("2026-12-30");
-            requestDto.setNumAdults(1);
-            requestDto.setNumChildren(0);
-            requestDto.setNumInfants(0);
+            requestDto.setFrom(origemPesquisa);
+            requestDto.setTo(destinoPesquisa);
+            requestDto.setDepartureDate(dataIdaPesquisa);
+            requestDto.setReturnDate(dataVoltaPesquisa);
+            requestDto.setNumAdults(adultosPesquisa);
+            requestDto.setNumChildren(criancasPesquisa);
+            requestDto.setNumInfants(bebesPesquisa);
     }
     // Função para Listagem de todos os itinerarios encontrados
     public static List<GeckoItineraries> listItineraries(List<GeckoItineraries> itineraries){
@@ -391,20 +422,26 @@ public class Main {
         }
         return null;
     }
+    // Método de criação da conexão com o banco de dados.
+    private static String getUrlConexao() {
+        return "jdbc:mysql://" + HOST_TAILSCALE + ":" + PORTA + "/" + BANCO
+                + "?user=" + USUARIO
+                + "&password=" + SENHA
+                + "&useSSL=false";
+    }
     // Função de extração de dados de promoções de dentro do banco de dados
     public static void extrairPromo_BD(List<Transferencia_Boni> transferencias, List<Compra_Boni> compras, List<Adesao_Boni> adesoes) {
         System.out.println("[SISTEMA] construindo ponto de acesso...");
         
-        // Registra explicitamente o driver JDBC do MariaDB para a VM do Android
+        // Usa o driver compatível com a VM do Android (mysql-connector-java 5.1.49)
         try {
-            Class.forName("org.mariadb.jdbc.Driver");
+            Class.forName("com.mysql.jdbc.Driver");
         } catch (ClassNotFoundException e) {
-            System.err.println("[ERRO FATAL] Driver JDBC do MariaDB não encontrado no APK: " + e.getMessage());
+            System.err.println("[ERRO FATAL] Driver JDBC não encontrado no APK: " + e.getMessage());
             return;
         }
 
-        // URL de conexão ao Banco_da_Millie via Tailscale
-        String url = "jdbc:mariadb://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG";
+        String url = getUrlConexao();
 
         System.out.println("[SISTEMA] Conectando ao banco de dados Millie...");
         
@@ -415,7 +452,7 @@ public class Main {
             String sqlTransferencia = "SELECT * FROM Verificar_Transferencia_Boni;";
             System.out.println("[SISTEMA] extraindo dados de transferencias bonificadas");
             try (PreparedStatement stmt = connection.prepareStatement(sqlTransferencia);
-                ResultSet resultado = stmt.executeQuery()) {
+                 ResultSet resultado = stmt.executeQuery()) {
                 
                 while (resultado.next()) {
                     int id = resultado.getInt("id");
@@ -441,7 +478,7 @@ public class Main {
             String sqlCompra = "SELECT * FROM Verificar_Compra_Boni;";
             System.out.println("[SISTEMA] extraindo dados de compras bonificadas");
             try (PreparedStatement stmt = connection.prepareStatement(sqlCompra);
-                ResultSet resultado = stmt.executeQuery()) {
+                 ResultSet resultado = stmt.executeQuery()) {
                 
                 while (resultado.next()) {
                     int id = resultado.getInt("id");
@@ -466,7 +503,7 @@ public class Main {
             String sqlAdesao = "SELECT * FROM Verificar_Adesao_Boni;";
             System.out.println("[SISTEMA] extraindo dados de adesões bonificadas");
             try (PreparedStatement stmt = connection.prepareStatement(sqlAdesao);
-                ResultSet resultado = stmt.executeQuery()) {
+                 ResultSet resultado = stmt.executeQuery()) {
                 
                 while (resultado.next()) {
                     int id = resultado.getInt("id");
@@ -489,7 +526,7 @@ public class Main {
         } catch (SQLException e) {
             System.err.println("[ERRO] Falha ao conectar ao Banco_da_Millie:\n[ERRO] " + e);
         }
-        }
+    }
     // Função de extração de dados de Cotações de dentro do banco de dados
     public static List<Cotacao> extrairCota_BD() {
         List<Cotacao> cotacoes = new ArrayList<>();
@@ -501,12 +538,12 @@ public class Main {
             return cotacoes;
         }
 
-        String url = "jdbc:mysql://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG&useSSL=false";
+        String url = getUrlConexao();
         String sql = "SELECT * FROM cotacoes;";
 
         try (Connection connection = DriverManager.getConnection(url);
-            PreparedStatement stmt = connection.prepareStatement(sql);
-            ResultSet resultado = stmt.executeQuery()) {
+             PreparedStatement stmt = connection.prepareStatement(sql);
+             ResultSet resultado = stmt.executeQuery()) {
 
             while (resultado.next()) {
                 int id = resultado.getInt("id");
@@ -551,13 +588,14 @@ public class Main {
         double valor_milheiro_transf, 
         double valor_milheiro_compra, 
         double valor_cota, 
-        double preco_passagem_milhas){ 
+        double preco_passagem_milhas){
+            lista_passagens.clear(); 
             // por equanto preco passagem milhas é constante
             double preco_transf = 0.0;              
             double preco_compra = 0.0;
             double preco_cota = 0.0;
             for (GeckoItineraries itinerario : itineraries) {
-                for (GeckoOffers offer : itinerario.getOffers()) {
+                for (GeckoOffers offer : itinerario.getGeckoOffers()) {
                     // O preco da passagem em milhas depois será retirado em cada oferta de itinerário
                     preco_transf = (preco_passagem_milhas * valor_milheiro_transf)/1000.0;
                     preco_compra = (preco_passagem_milhas * valor_milheiro_compra)/1000.0;
@@ -567,7 +605,46 @@ public class Main {
                     lista_passagens.add(passagem);
                 }
             }
-            String jsonFinal = new Gson().toJson(lista_passagens);
-            FlutterBridge.enviarRespostaParaFlutter(jsonFinal);
+            JSONArray arrayJson = new JSONArray();
+            for (Passagem p : lista_passagens) {
+                try {
+                    JSONObject obj = new JSONObject();
+                    obj.put("agencia", p.getAgencia());
+                    obj.put("origem", p.getOrigem());
+                    obj.put("destino", p.getDestino());
+                    obj.put("valor_original", p.getValor_original());
+                    obj.put("valor_transf_boni", p.getValor_transf_boni());
+                    obj.put("valor_compra_boni", p.getValor_compra_boni());
+                    obj.put("valor_cotacao", p.getValor_cotacao());
+                    obj.put("duracao", p.getDuracao());
+                    arrayJson.put(obj);
+                } catch (JSONException e) {
+                    System.err.println("Erro ao serializar Passagem para JSON: " + e.getMessage());
+                }
+            }
+            String jsonFinal = arrayJson.toString();
+            FlutterBridge.devolverPassagens(jsonFinal); 
+        }
+    public static synchronized void carregarVariaveisAmbiente(Context context) {
+    if (context == null) {
+        System.err.println("[ENV] Context nulo ao tentar carregar .env");
+        return;
+    }
+
+    Properties properties = new Properties();
+        try (InputStream inputStream = context.getAssets().open("env.proprieties")) {
+            properties.load(inputStream);
+
+            MY_API_KEY = properties.getProperty("GECKO_API_KEY", "").replace("\"", "").trim();
+            USUARIO = properties.getProperty("USER", "").replace("\"", "").trim();
+            SENHA = properties.getProperty("PASSWORD", "").replace("\"", "").trim();
+
+            System.out.println("[ENV] Carregado com sucesso. GECKO_API_KEY vazia? " + MY_API_KEY.isEmpty()
+                    + " | USER: " + USUARIO);
+        } catch (Exception e) {
+            System.err.println("[ENV] Falha ao abrir/ler assets/.env: " + e.getClass().getName() + " - " + e.getMessage());
+            e.printStackTrace();
+        }
     }
 }
+

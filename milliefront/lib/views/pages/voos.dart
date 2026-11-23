@@ -26,6 +26,10 @@ class _VoosState extends State<Voos> {
   );
 
   bool _enviando = false;
+  bool _pesquisaRealizada = false;
+
+  // [ALTERAÇÃO 1] Lista dinâmica para receber as passagens retornadas pelo Java
+  List<dynamic> _passagens = [];
 
   @override
   void dispose() {
@@ -52,21 +56,68 @@ class _VoosState extends State<Voos> {
       final mes = selecionada.month.toString().padLeft(2, '0');
       final ano = selecionada.year.toString();
       setState(() {
-        controller.text = '$dia/$mes/$ano';
+        controller.text = '$ano-$mes-$dia';
       });
     }
   }
 
+  String _formatarValor(dynamic valor) {
+    if (valor == null) return '-';
+    final numero = valor is num
+        ? valor.toDouble()
+        : double.tryParse(valor.toString());
+    if (numero == null) return valor.toString();
+    return 'R\$ ${numero.toStringAsFixed(2).replaceAll('.', ',')}';
+  }
+
+  // [ALTERAÇÃO 2 e 3] Envia os parâmetros do formulário ao Java e recebe a lista de passagens
   Future<void> _aoClicarPesquisar() async {
-    setState(() => _enviando = true);
+    final origem = _origemController.text.trim().toUpperCase();
+    final destino = _destinoController.text.trim().toUpperCase();
+    final dataIda = _dataIdaController.text.trim();
+    final dataVolta = _dataVoltaController.text.trim();
+    final adultos = int.tryParse(_adultosController.text.trim()) ?? 1;
+    final criancas = int.tryParse(_criancasController.text.trim()) ?? 0;
+    final bebes = int.tryParse(_bebesController.text.trim()) ?? 0;
+
+    if (origem.isEmpty || destino.isEmpty || dataIda.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Preencha origem, destino e data de ida.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _enviando = true;
+      _pesquisaRealizada = true;
+    });
 
     try {
-      final mensagem = await JavaWorkerService.iniciarExtracao();
+      // Adapte JavaWorkerService.iniciarExtracao para aceitar esses parâmetros e retornar List>
+      final resultado = await JavaWorkerService.iniciarExtracao(
+        origem: origem,
+        destino: destino,
+        dataIda: dataIda,
+        dataVolta: dataVolta,
+        adultos: adultos,
+        criancas: criancas,
+        bebes: bebes,
+      );
 
       if (!mounted) return;
+
+      setState(() {
+        _passagens = resultado;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(mensagem),
+          content: Text(
+            '${_passagens.length} passagem(ns) recebida(s) do Java.',
+          ),
           backgroundColor: Colors.green.shade700,
         ),
       );
@@ -130,7 +181,6 @@ class _VoosState extends State<Voos> {
                           mainAxisAlignment: MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Origem e Destino (1 para cada)
                             TextField(
                               controller: _origemController,
                               style: const TextStyle(color: Colors.white),
@@ -143,8 +193,6 @@ class _VoosState extends State<Voos> {
                               decoration: _estiloCampo('Local de destino:'),
                             ),
                             const SizedBox(height: 8),
-
-                            // Data de Ida e Data de Volta (opcional)
                             Row(
                               children: [
                                 Expanded(
@@ -199,8 +247,6 @@ class _VoosState extends State<Voos> {
                               ],
                             ),
                             const SizedBox(height: 8),
-
-                            // Passageiros (Adultos, Crianças, Bebês)
                             Row(
                               children: [
                                 Expanded(
@@ -260,8 +306,6 @@ class _VoosState extends State<Voos> {
                                 ),
                               ],
                             ),
-
-                            // Botões Filtro e Confirmar/Pesquisar
                             Container(
                               padding: const EdgeInsets.only(top: 8.0),
                               child: Row(
@@ -286,7 +330,7 @@ class _VoosState extends State<Voos> {
                                           )
                                         : const Icon(Icons.search, size: 18),
                                     label: Text(
-                                      _enviando ? "Enviando..." : "Pesquisar",
+                                      _enviando ? "Buscando..." : "Pesquisar",
                                     ),
                                   ),
                                 ],
@@ -295,6 +339,7 @@ class _VoosState extends State<Voos> {
                           ],
                         ),
                       ),
+                      // [ALTERAÇÃO 4] Lista dinâmica renderizando os dados vindos do Java
                       Flexible(
                         child: Container(
                           decoration: const BoxDecoration(
@@ -305,33 +350,80 @@ class _VoosState extends State<Voos> {
                             color: Color(0xff303070),
                           ),
                           width: double.infinity,
-                          child: ListView(
-                            padding: const EdgeInsets.all(5.0),
-                            scrollDirection: Axis.vertical,
-                            children: const [
-                              Card(
-                                elevation: 5,
-                                child: ListTile(
-                                  title: Text("Voo 1"),
-                                  subtitle: Text("Detalhes do voo 1"),
+                          child: _enviando
+                              ? const Center(child: CircularProgressIndicator())
+                              : _passagens.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    _pesquisaRealizada
+                                        ? 'Nenhuma passagem encontrada.'
+                                        : 'Preencha os dados e toque em Pesquisar.',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.all(5.0),
+                                  itemCount: _passagens.length,
+                                  itemBuilder: (context, index) {
+                                    final item = _passagens[index];
+                                    final agencia =
+                                        item['agencia']?.toString() ??
+                                        'Agência';
+                                    final origemItem =
+                                        item['origem']?.toString() ?? '';
+                                    final destinoItem =
+                                        item['destino']?.toString() ?? '';
+                                    final duracao =
+                                        item['duracao']?.toString() ?? '';
+
+                                    final valorOriginal = _formatarValor(
+                                      item['valor_original'],
+                                    );
+                                    final valorTransfBoni = _formatarValor(
+                                      item['valor_transf_boni'],
+                                    );
+                                    final valorCompraBoni = _formatarValor(
+                                      item['valor_compra_boni'],
+                                    );
+                                    final valorCotacao = _formatarValor(
+                                      item['valor_cotacao'],
+                                    );
+
+                                    return Card(
+                                      elevation: 5,
+                                      child: ListTile(
+                                        title: Text(
+                                          '$agencia • $origemItem → $destinoItem',
+                                        ),
+                                        subtitle: Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 6.0,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              if (duracao.isNotEmpty)
+                                                Text('Duração: $duracao'),
+                                              Text(
+                                                'Valor original: $valorOriginal',
+                                              ),
+                                              Text(
+                                                'Transferência bonificada: $valorTransfBoni',
+                                              ),
+                                              Text(
+                                                'Compra bonificada: $valorCompraBoni',
+                                              ),
+                                              Text('Cotação: $valorCotacao'),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
-                              Card(
-                                elevation: 5,
-                                child: ListTile(
-                                  title: Text("Voo 2"),
-                                  subtitle: Text("Detalhes do voo 2"),
-                                ),
-                              ),
-                              Card(
-                                elevation: 5,
-                                child: ListTile(
-                                  title: Text("Voo 3"),
-                                  subtitle: Text("Detalhes do voo 3"),
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
                     ],

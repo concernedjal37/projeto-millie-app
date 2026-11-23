@@ -22,14 +22,20 @@ class MainActivity : FlutterActivity() {
                 val comando = call.argument<String>("cmd") ?: ""
 
                 if (comando.equals("start", ignoreCase = true)) {
+                    // 0. Carrega as variáveis do .env via AssetManager ANTES de iniciar o worker
+                    Main.carregarVariaveisAmbiente(applicationContext)
+
                     // 2. Extrai os dados das TextBoxes enviados pelo Flutter
                     val origem = call.argument<String>("origem") ?: ""
                     val destino = call.argument<String>("destino") ?: ""
                     val dataIda = call.argument<String>("dataIda") ?: ""
                     val dataVolta = call.argument<String>("dataVolta") ?: ""
+                    val adultos = call.argument<Int>("adultos") ?: 1
+                    val criancas = call.argument<Int>("criancas") ?: 0
+                    val bebes = call.argument<Int>("bebes") ?: 0
 
                     // 3. Repassa os dados da pesquisa para o Main.java
-                    Main.setDadosPesquisa(origem, destino, dataIda, dataVolta)
+                    Main.setDadosPesquisa(origem, destino, dataIda, dataVolta,adultos,criancas,bebes)
 
                     // 4. Guarda o 'result' para responder SÓ quando o Java terminar a busca
                     FlutterBridge.setPendingResult(result)
