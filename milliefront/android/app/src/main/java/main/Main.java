@@ -424,27 +424,28 @@ public class Main {
     }
     // Método de criação da conexão com o banco de dados.
     private static String getUrlConexao() {
-        return "jdbc:mysql://" + HOST_TAILSCALE + ":" + PORTA + "/" + BANCO
-                + "?user=" + USUARIO
-                + "&password=" + SENHA
-                + "&useSSL=false";
+        System.out.println("[DEBUG DB] HOST=" + HOST_TAILSCALE + " PORTA=" + PORTA + " BANCO=" + BANCO
+                + " USER=" + USUARIO + " SENHA_VAZIA=" + (SENHA == null || SENHA.isEmpty()));
+        return "jdbc:mariadb://100.79.171.116:3306/Banco_da_Millie?user=java_user&password=50BMG"
+                + "&connectTimeout=20000"
+                + "&socketTimeout=50000";
     }
+
     // Função de extração de dados de promoções de dentro do banco de dados
     public static void extrairPromo_BD(List<Transferencia_Boni> transferencias, List<Compra_Boni> compras, List<Adesao_Boni> adesoes) {
         System.out.println("[SISTEMA] construindo ponto de acesso...");
-        
-        // Usa o driver compatível com a VM do Android (mysql-connector-java 5.1.49)
+
         try {
-            Class.forName("com.mysql.jdbc.Driver");
+            Class.forName("org.mariadb.jdbc.Driver");
         } catch (ClassNotFoundException e) {
-            System.err.println("[ERRO FATAL] Driver JDBC não encontrado no APK: " + e.getMessage());
+            System.err.println("[ERRO FATAL] Driver JDBC MariaDB não encontrado: " + e.getMessage());
             return;
         }
 
         String url = getUrlConexao();
 
         System.out.println("[SISTEMA] Conectando ao banco de dados Millie...");
-        
+
         // Abre a conexão uma única vez e reutiliza nas 3 extrações
         try (Connection connection = DriverManager.getConnection(url)) {
 
@@ -453,7 +454,7 @@ public class Main {
             System.out.println("[SISTEMA] extraindo dados de transferencias bonificadas");
             try (PreparedStatement stmt = connection.prepareStatement(sqlTransferencia);
                  ResultSet resultado = stmt.executeQuery()) {
-                
+
                 while (resultado.next()) {
                     int id = resultado.getInt("id");
                     String link = resultado.getString("link");
@@ -479,7 +480,7 @@ public class Main {
             System.out.println("[SISTEMA] extraindo dados de compras bonificadas");
             try (PreparedStatement stmt = connection.prepareStatement(sqlCompra);
                  ResultSet resultado = stmt.executeQuery()) {
-                
+
                 while (resultado.next()) {
                     int id = resultado.getInt("id");
                     String link = resultado.getString("link");
@@ -504,7 +505,7 @@ public class Main {
             System.out.println("[SISTEMA] extraindo dados de adesões bonificadas");
             try (PreparedStatement stmt = connection.prepareStatement(sqlAdesao);
                  ResultSet resultado = stmt.executeQuery()) {
-                
+
                 while (resultado.next()) {
                     int id = resultado.getInt("id");
                     String link = resultado.getString("link");
@@ -527,14 +528,15 @@ public class Main {
             System.err.println("[ERRO] Falha ao conectar ao Banco_da_Millie:\n[ERRO] " + e);
         }
     }
+
     // Função de extração de dados de Cotações de dentro do banco de dados
     public static List<Cotacao> extrairCota_BD() {
         List<Cotacao> cotacoes = new ArrayList<>();
 
         try {
-            Class.forName("com.mysql.jdbc.Driver");
+            Class.forName("org.mariadb.jdbc.Driver");
         } catch (ClassNotFoundException e) {
-            System.err.println("[ERRO FATAL] Driver JDBC não encontrado: " + e.getMessage());
+            System.err.println("[ERRO FATAL] Driver JDBC MariaDB não encontrado: " + e.getMessage());
             return cotacoes;
         }
 

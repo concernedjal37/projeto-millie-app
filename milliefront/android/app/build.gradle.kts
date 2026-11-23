@@ -56,8 +56,10 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-databind:2.22.3")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.22")
     implementation("com.fasterxml.jackson.core:jackson-core:2.22.3")
-    // MariaDB JDBC removido e adicionado mySQL
-    implementation("mysql:mysql-connector-java:5.1.49")
+
+    // Driver JDBC do MariaDB
+    implementation("org.mariadb.jdbc:mariadb-java-client:3.3.6")
+
     // Dotenv
     implementation("io.github.cdimascio:dotenv-java:3.0.0")
 
