@@ -3,21 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:dictionary_api_free/dictionary_api_free.dart';
 
 import 'dart:io';
+import 'dart:async';
 
 import '../../services/java_worker_service.dart';
-
-void main() async {
-  String file = '../lib/views/pages/dic_aero.txt';
-  var path = Uri.parse('.').resolveUri(Uri.file(file)).toFilePath();
-  print(path);
-  if (path == '') path = '.';
-  var resolved = await File(path).resolveSymbolicLinks();
-  print(resolved);
-
-  File(resolved).readAsString().then((String contents) {
-    print(contents);
-  });
-}
 
 class Voos extends StatefulWidget {
   const Voos({super.key});
@@ -165,6 +153,8 @@ class _VoosState extends State<Voos> {
     );
   }
 
+  var fileDic = File('projeto-millie-app/milliefront/lib/views/dic_aero.txt');
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -181,10 +171,7 @@ class _VoosState extends State<Voos> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10.0),
                     gradient: const LinearGradient(
-                      colors: [
-                        Color.fromARGB(255, 165, 165, 250),
-                        Color.fromARGB(255, 30, 30, 250),
-                      ],
+                      colors: [Color(0xff367adf), Color(0xff394988)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -375,7 +362,7 @@ class _VoosState extends State<Voos> {
                               top: Radius.zero,
                               bottom: Radius.circular(10.0),
                             ),
-                            color: Color(0xff303070),
+                            color: Color(0x80353a4c),
                           ),
                           width: double.infinity,
                           child: _enviando

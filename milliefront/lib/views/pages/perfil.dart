@@ -17,7 +17,7 @@ class _PerfilState extends State<StatefulWidget> {
     return Scaffold(
       body: Center(
         child: Container(
-          color: Color.fromARGB(255, 30, 30, 130),
+          color: Color.fromARGB(255, 39, 42, 78),
           padding: EdgeInsets.all(50.0),
           child: Container(
             padding: EdgeInsets.all(10.0),

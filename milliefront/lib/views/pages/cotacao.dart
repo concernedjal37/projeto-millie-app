@@ -26,10 +26,7 @@ class _CotacaoState extends State<StatefulWidget> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10.0),
                     gradient: LinearGradient(
-                      colors: [
-                        Color.fromARGB(255, 165, 165, 250),
-                        Color.fromARGB(255, 30, 30, 250),
-                      ],
+                      colors: [Color(0xff367adf), Color(0xff394988)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -86,7 +83,7 @@ class _CotacaoState extends State<StatefulWidget> {
                               top: Radius.zero,
                               bottom: Radius.circular(10.0),
                             ),
-                            color: Color(0xff303070),
+                            color: Color(0x80353a4c),
                           ),
                           width: double.infinity,
                           padding: EdgeInsets.all(5.0),

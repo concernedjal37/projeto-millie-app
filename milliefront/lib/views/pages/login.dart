@@ -20,7 +20,7 @@ class _LoginState extends State<StatefulWidget> {
     return Scaffold(
       body: Center(
         child: Container(
-          color: Color.fromARGB(255, 30, 30, 130),
+          color: Color.fromARGB(255, 39, 42, 78),
           padding: EdgeInsets.all(50.0),
           child: Container(
             padding: EdgeInsets.all(10.0),
@@ -95,7 +95,7 @@ class _LoginState extends State<StatefulWidget> {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Color.fromARGB(255, 95, 95, 207),
+                      backgroundColor: Color.fromARGB(255, 76, 132, 216),
                     ),
                     child: Text(
                       "Entrar",
