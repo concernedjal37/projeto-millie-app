@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:dictionary_api_free/dictionary_api_free.dart';
+
+import 'dart:io';
+import 'dart:async';
 
 import '../../services/java_worker_service.dart';
 
@@ -140,12 +144,16 @@ class _VoosState extends State<Voos> {
     return InputDecoration(
       border: const OutlineInputBorder(),
       isDense: true,
+      filled: true,
+      fillColor: Colors.grey[100],
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xd0ffffff), fontSize: 15.0),
+      hintStyle: const TextStyle(color: Color(0xd0000000), fontSize: 15.0),
       suffixIcon: suffixIcon,
     );
   }
+
+  var fileDic = File('projeto-millie-app/milliefront/lib/views/dic_aero.txt');
 
   @override
   Widget build(BuildContext context) {
@@ -163,10 +171,7 @@ class _VoosState extends State<Voos> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10.0),
                     gradient: const LinearGradient(
-                      colors: [
-                        Color.fromARGB(255, 165, 165, 250),
-                        Color.fromARGB(255, 30, 30, 250),
-                      ],
+                      colors: [Color(0xff367adf), Color(0xff394988)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -183,13 +188,13 @@ class _VoosState extends State<Voos> {
                           children: [
                             TextField(
                               controller: _origemController,
-                              style: const TextStyle(color: Colors.white),
+                              style: const TextStyle(color: Color(0xd0000000)),
                               decoration: _estiloCampo('Local de origem:'),
                             ),
                             const SizedBox(height: 8),
                             TextField(
                               controller: _destinoController,
-                              style: const TextStyle(color: Colors.white),
+                              style: const TextStyle(color: Color(0xd0000000)),
                               decoration: _estiloCampo('Local de destino:'),
                             ),
                             const SizedBox(height: 8),
@@ -201,12 +206,14 @@ class _VoosState extends State<Voos> {
                                     readOnly: true,
                                     onTap: () =>
                                         _selecionarData(_dataIdaController),
-                                    style: const TextStyle(color: Colors.white),
+                                    style: const TextStyle(
+                                      color: Color(0xd0000000),
+                                    ),
                                     decoration: _estiloCampo(
                                       'Data de ida:',
                                       suffixIcon: const Icon(
                                         Icons.calendar_today,
-                                        color: Color(0xd0ffffff),
+                                        color: Color(0xd0000000),
                                         size: 18,
                                       ),
                                     ),
@@ -219,7 +226,9 @@ class _VoosState extends State<Voos> {
                                     readOnly: true,
                                     onTap: () =>
                                         _selecionarData(_dataVoltaController),
-                                    style: const TextStyle(color: Colors.white),
+                                    style: const TextStyle(
+                                      color: Color(0xd0000000),
+                                    ),
                                     decoration: _estiloCampo(
                                       'Volta (opcional):',
                                       suffixIcon:
@@ -238,7 +247,7 @@ class _VoosState extends State<Voos> {
                                             )
                                           : const Icon(
                                               Icons.calendar_today,
-                                              color: Color(0xd0ffffff),
+                                              color: Color(0xd0000000),
                                               size: 18,
                                             ),
                                     ),
@@ -256,13 +265,15 @@ class _VoosState extends State<Voos> {
                                     inputFormatters: [
                                       FilteringTextInputFormatter.digitsOnly,
                                     ],
-                                    style: const TextStyle(color: Colors.white),
+                                    style: const TextStyle(
+                                      color: Color(0xd0000000),
+                                    ),
                                     decoration: _estiloCampo('Adultos')
                                         .copyWith(
                                           labelText: 'Adultos',
                                           labelStyle: const TextStyle(
-                                            color: Color(0xd0ffffff),
-                                            fontSize: 13,
+                                            color: Color(0xd0000000),
+                                            fontSize: 15,
                                           ),
                                         ),
                                   ),
@@ -275,13 +286,15 @@ class _VoosState extends State<Voos> {
                                     inputFormatters: [
                                       FilteringTextInputFormatter.digitsOnly,
                                     ],
-                                    style: const TextStyle(color: Colors.white),
+                                    style: const TextStyle(
+                                      color: Color(0xd0000000),
+                                    ),
                                     decoration: _estiloCampo('Crianças')
                                         .copyWith(
                                           labelText: 'Crianças',
                                           labelStyle: const TextStyle(
-                                            color: Color(0xd0ffffff),
-                                            fontSize: 13,
+                                            color: Color(0xd0000000),
+                                            fontSize: 15,
                                           ),
                                         ),
                                   ),
@@ -294,12 +307,14 @@ class _VoosState extends State<Voos> {
                                     inputFormatters: [
                                       FilteringTextInputFormatter.digitsOnly,
                                     ],
-                                    style: const TextStyle(color: Colors.white),
+                                    style: const TextStyle(
+                                      color: Color(0xd0000000),
+                                    ),
                                     decoration: _estiloCampo('Bebês').copyWith(
                                       labelText: 'Bebês',
                                       labelStyle: const TextStyle(
-                                        color: Color(0xd0ffffff),
-                                        fontSize: 13,
+                                        color: Color(0xd0000000),
+                                        fontSize: 15,
                                       ),
                                     ),
                                   ),
@@ -347,7 +362,7 @@ class _VoosState extends State<Voos> {
                               top: Radius.zero,
                               bottom: Radius.circular(10.0),
                             ),
-                            color: Color(0xff303070),
+                            color: Color(0x80353a4c),
                           ),
                           width: double.infinity,
                           child: _enviando

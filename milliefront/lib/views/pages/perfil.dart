@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:milliefront/views/pages/historico_de_promocoes.dart';
 import 'package:milliefront/views/pages/notificacoes.dart';
-import 'package:milliefront/views/pages/perfil_config.dart';
 import 'package:milliefront/views/widget_tree.dart';
+import 'package:milliefront/views/pages/login.dart';
 
 class Perfil extends StatefulWidget {
   const Perfil({super.key});
@@ -12,13 +12,12 @@ class Perfil extends StatefulWidget {
 }
 
 class _PerfilState extends State<StatefulWidget> {
-  var _nomeUsuario = "Arthur";
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
         child: Container(
-          color: Color.fromARGB(255, 30, 30, 130),
+          color: Color.fromARGB(255, 39, 42, 78),
           padding: EdgeInsets.all(50.0),
           child: Container(
             padding: EdgeInsets.all(10.0),
@@ -27,116 +26,90 @@ class _PerfilState extends State<StatefulWidget> {
               borderRadius: BorderRadius.circular(25.0),
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 Flexible(
                   child: SizedBox(
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.start,
                       children: [
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.max,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.max,
-                              children: [
-                                BackButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => WidgetTree(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                                Text('Perfil', style: TextStyle(fontSize: 18)),
-                              ],
+                            BackButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => WidgetTree(),
+                                  ),
+                                );
+                              },
+                            ),
+                            Text(
+                              'Configurações',
+                              style: TextStyle(fontSize: 18),
                             ),
                           ],
                         ),
-                        SizedBox(
-                          child: Card(
-                            color: Color.fromARGB(255, 255, 255, 255),
-                            child: CircleAvatar(
-                              radius: 100,
-                              backgroundImage: AssetImage(
-                                'assets/images/OIP.png',
-                              ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.settings, color: Colors.black),
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => Notificacoes(),
+                                  ),
+                                );
+                              },
+                              child: Text("Notificações"),
                             ),
-                          ),
+                          ],
                         ),
-                        Text(
-                          _nomeUsuario,
-                          style: TextStyle(color: Colors.black, fontSize: 20),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.settings, color: Colors.black),
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        HistoricoDePromocoes(),
+                                  ),
+                                );
+                              },
+                              child: Text("Histórico de Promoções"),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.settings, color: Colors.black),
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => Login(),
+                                  ),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Color(0xffff5050),
+                                foregroundColor: Color(0xffeeeeee),
+                              ),
+                              child: Text('Sair da conta'),
+                            ),
+                          ],
                         ),
                       ],
-                    ),
-                  ),
-                ),
-                Flexible(
-                  child: SizedBox(
-                    child: Container(
-                      padding: EdgeInsets.all(10.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.settings, color: Colors.black),
-                              ElevatedButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => PerfilConfig(),
-                                    ),
-                                  );
-                                },
-                                child: Text("Perfil"),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.settings, color: Colors.black),
-                              ElevatedButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => Notificacoes(),
-                                    ),
-                                  );
-                                },
-                                child: Text("Notificações"),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.settings, color: Colors.black),
-                              ElevatedButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          HistoricoDePromocoes(),
-                                    ),
-                                  );
-                                },
-                                child: Text("Histórico de Promoções"),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ),

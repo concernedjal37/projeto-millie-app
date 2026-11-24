@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:milliefront/views/widget_tree.dart';
 
+// :)
+
 class Login extends StatefulWidget {
   const Login({super.key});
   @override
   // ignore: library_private_types_in_public_api
   _LoginState createState() => _LoginState();
 }
+
 class _LoginState extends State<StatefulWidget> {
-  var _nomeUsuario = "";
-  var _senha = "";
+  var nomeUsuario = '';
+  var senha = '';
+  TextEditingController controllerNome = TextEditingController();
+  TextEditingController controllerSenha = TextEditingController();
   @override
-  Widget build(BuildContext context){
+  Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
         child: Container(
-          color: Color.fromARGB(255, 30, 30, 130),
+          color: Color.fromARGB(255, 39, 42, 78),
           padding: EdgeInsets.all(50.0),
           child: Container(
             padding: EdgeInsets.all(10.0),
@@ -28,53 +33,83 @@ class _LoginState extends State<StatefulWidget> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SizedBox(
-                  child: Image.asset('assets/images/Logo_preto.png',
+                  child: Image.asset(
+                    'assets/images/Logo_preto.png',
                     height: 200,
                     width: 450,
                   ),
                 ),
                 SizedBox(
-                  child: Text("Usuario",
-                    style: TextStyle(
-                      fontSize: 30,
-                      color: Colors.black,
-                    ),
+                  child: Text(
+                    "Usuario",
+                    style: TextStyle(fontSize: 30, color: Colors.black),
                   ),
                 ),
                 TextField(
-                  decoration: InputDecoration(border: OutlineInputBorder()),
+                  controller: controllerNome,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.grey[100],
+                    hintStyle: TextStyle(
+                      color: Color(0xd0000000),
+                      fontSize: 18.0,
+                    ),
+                  ),
+                  onEditingComplete: () {
+                    setState(() {
+                      nomeUsuario = controllerNome.text;
+                    });
+                  },
                 ),
                 SizedBox(
-                  child: Text("Senha",
-                    style: TextStyle(
-                      fontSize: 30,
-                      color: Colors.black,
-                    ),
+                  child: Text(
+                    "Senha",
+                    style: TextStyle(fontSize: 30, color: Colors.black),
                   ),
                 ),
                 TextField(
-                  decoration: InputDecoration(border: OutlineInputBorder()),
+                  controller: controllerSenha,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.grey[100],
+                    hintStyle: TextStyle(
+                      color: Color(0xd0000000),
+                      fontSize: 18.0,
+                    ),
+                  ),
+                  onEditingComplete: () {
+                    setState(() {
+                      senha = controllerSenha.text;
+                    });
+                  },
                 ),
-                ElevatedButton(onPressed: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (context) => WidgetTree()));
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Color.fromARGB(255, 95, 95, 207),
+                Padding(
+                  padding: const EdgeInsets.all(4.0),
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => WidgetTree()),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color.fromARGB(255, 76, 132, 216),
+                    ),
+                    child: Text(
+                      "Entrar",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
                 ),
-                child: Text("Entrar",
-                style: TextStyle(
-                  color: Colors.white,
+                TextButton(
+                  onPressed: () {},
+                  child: Text(
+                    "Esqueci Minha senha",
+                    style: TextStyle(fontSize: 10, color: Colors.blueAccent),
+                  ),
                 ),
-                )),
-                TextButton(onPressed: () {
-                  
-                },
-                child: Text("Esqueci Minha senha",
-                style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.blueAccent,
-                ),
-                )),
               ],
             ),
           ),
