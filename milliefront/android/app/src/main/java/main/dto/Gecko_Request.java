@@ -13,6 +13,8 @@ public class Gecko_Request {
     private int numAdults;
     private int numChildren;
     private int numInfants;
+    private String currency;
+    private boolean points;
 
     // Getters e Setters
     public String getTarget() {
@@ -86,7 +88,19 @@ public class Gecko_Request {
     public void setNumInfants(int numInfants) {
         this.numInfants = numInfants;
     }
-
-
     
+    public String getCurrency() {
+        return currency;
+    }
+    
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+    public boolean getPoints() {
+        return points;
+    }
+    
+    public void setPoints(boolean points) {
+        this.points = points;
+    }
 }

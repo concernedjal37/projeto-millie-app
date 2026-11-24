@@ -57,8 +57,8 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.22")
     implementation("com.fasterxml.jackson.core:jackson-core:2.22.3")
 
-    // Driver JDBC do MariaDB
-    implementation("org.mariadb.jdbc:mariadb-java-client:3.3.6")
+    // Driver JDBC compatível com Android para conectar ao MariaDB/MySQL
+    implementation("mysql:mysql-connector-java:5.1.49")
 
     // Dotenv
     implementation("io.github.cdimascio:dotenv-java:3.0.0")
