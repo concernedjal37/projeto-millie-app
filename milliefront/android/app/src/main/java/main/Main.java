@@ -91,27 +91,54 @@ public class Main {
                     continue; // Volta para o início do loop e aguarda novo start
                 }
 
-                // Lista os resultados encontrados
-                List<GeckoTrips> Trips = listTrips(responseDTO.getData().getTrips());
+// Lista todos os resultados encontrados
+List<GeckoTrips> Trips = listTrips(responseDTO.getData().getTrips());
 
-                // Identifica o itinerário de menor preço em dinheiro
-                GeckoTrips trip_menor_preco = encontraMenor(responseDTO.getData().getTrips());
+// Identifica a viagem e a jornada de menor preço em dinheiro
+GeckoTrips trip_menor_preco = null;
+GeckoJourneys journey_menor_preco = null;
 
-                // Identificando a jornada
-                int index_trip = 0;
-                for (GeckoTrips trip : Trips) {
+BigDecimal menor_preco = null;
 
-                    if (trip == null) {
-                        System.err.println("[ERRO] Viagem nula encontrada na lista.");
-                        continue;
-                    } else {
-                        index_trip = trip.getPosition();
-                    }
+for (GeckoTrips trip : Trips) {
 
-                    System.out.println("Posição: " + trip.getPosition());
-                }
+    if (trip == null || trip.getJourneys() == null) {
+        continue;
+    }
 
-                GeckoJourneys journey = trip_menor_preco.getJourneys().get(index_trip);
+    for (GeckoJourneys journey_atual : trip.getJourneys()) {
+
+        if (journey_atual == null
+                || !journey_atual.isAvailable()
+                || journey_atual.getCheapestFare() == null
+                || journey_atual.getCheapestFare().getTotal() == null
+                || journey_atual.getCheapestFare().getTotal().getAmount() == null) {
+            continue;
+        }
+
+        BigDecimal preco_atual = journey_atual.getCheapestFare()
+                .getTotal()
+                .getAmount();
+
+        if (menor_preco == null || preco_atual.compareTo(menor_preco) < 0) {
+
+            menor_preco = preco_atual;
+            trip_menor_preco = trip;
+            journey_menor_preco = journey_atual;
+        }
+    }
+}
+
+// Verifica se encontrou alguma jornada válida
+if (trip_menor_preco == null || journey_menor_preco == null) {
+
+    System.err.println("[ERRO] Nenhuma jornada disponível com tarifa válida.");
+    FlutterBridge.devolverPassagens("[]");
+    continue;
+}
+
+// Jornada mais barata encontrada
+GeckoJourneys journey = journey_menor_preco;
 
                 // Extraindo valor do itinerário mais barato
                 BigDecimal precoDinheiro = journey.getCheapestFare()
@@ -123,11 +150,33 @@ public class Main {
                         .getCurrency();
 
                 // Extraindo preço em milhas
-                int precoMilhas = journey.getFares()
-                        .get(0)
-                        .getPointsOptions()
-                        .get(0)
-                        .getPoints();
+int precoMilhas = 0;
+
+if (journey.getFares() != null) {
+
+    for (GeckoFares fare : journey.getFares()) {
+
+        if (fare == null || fare.getPointsOptions() == null) {
+            continue;
+        }
+
+        for (GeckoPointsOptions points : fare.getPointsOptions()) {
+
+            if (points != null && points.getPoints() > 0) {
+                precoMilhas = points.getPoints();
+                break;
+            }
+        }
+
+        if (precoMilhas > 0) {
+            break;
+        }
+    }
+}
+
+if (precoMilhas == 0) {
+    System.out.println("[AVISO] Não foi encontrado valor válido em milhas para esta jornada.");
+}
 
                 System.out.println("=".repeat(40) + "\nViagem mais econômica (Dinheiro)");
                 System.out.println("Origem: " + trip_menor_preco.getOrigin());
@@ -532,41 +581,32 @@ public class Main {
 
     // Função para encontrar o itinerário com menor valor dentre todos
     public static GeckoTrips encontraMenor(List<GeckoTrips> trips) {
-
         GeckoTrips tripBarato = null;
         double menorPreco = Double.MAX_VALUE;
-
         if (trips == null || trips.isEmpty()) {
             return null;
         }
-
         for (GeckoTrips trip : trips) {
-
             if (trip == null || trip.getJourneys() == null) {
                 continue;
             }
-
             for (GeckoJourneys journey : trip.getJourneys()) {
-
                 if (journey == null
                         || !journey.isAvailable()
                         || journey.getCheapestFare() == null
                         || journey.getCheapestFare().getTotal() == null) {
                     continue;
                 }
-
                 double preco = journey.getCheapestFare()
                         .getTotal()
                         .getAmount()
                         .doubleValue();
-
                 if (preco < menorPreco) {
                     menorPreco = preco;
                     tripBarato = trip;
                 }
             }
         }
-
         return tripBarato;
     }
 
