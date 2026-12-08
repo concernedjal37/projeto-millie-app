@@ -2,3 +2,4 @@ Telegram/Chaves de Acesso.txt
 Telegram/.env
 .code-workspace
 java-prototype/.env
+**/milliefront/android/app/google-services.json

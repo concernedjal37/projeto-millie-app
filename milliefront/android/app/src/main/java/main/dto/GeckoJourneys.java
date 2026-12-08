@@ -6,14 +6,14 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class GeckoJourneys {
 
-    private int position;
+    private Integer position;
     private String id;
     private String journeyKey;
     private String origin;
     private String destination;
     private String departure;
     private String arrival;
-    private int stopsCount;
+    private Integer stopsCount;
     private boolean available;
     private String duration;
 
@@ -23,11 +23,11 @@ public class GeckoJourneys {
     private GeckoCheapestFare cheapestFare;
 
     // Getters e Setters
-    public int getPosition() {
+    public Integer getPosition() {
         return position;
     }
 
-    public void setPosition(int position) {
+    public void setPosition(Integer position) {
         this.position = position;
     }
 
@@ -79,11 +79,11 @@ public class GeckoJourneys {
         this.arrival = arrival;
     }
 
-    public int getStopsCount() {
+    public Integer getStopsCount() {
         return stopsCount;
     }
 
-    public void setStopsCount(int stopsCount) {
+    public void setStopsCount(Integer stopsCount) {
         this.stopsCount = stopsCount;
     }
 

@@ -17,6 +17,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.math.BigDecimal;
+import java.net.SocketTimeoutException;
 // Minhas Classes de Objetos de transferência de dados (DTO)
 import main.dto.GeckoTrips;
 import main.dto.GeckoFares;
@@ -94,48 +95,6 @@ public class Main {
                 // Lista os resultados encontrados
                 List<GeckoTrips> Trips = listTrips(responseDTO.getData().getTrips());
 
-                // Identifica o itinerário de menor preço em dinheiro
-                GeckoTrips trip_menor_preco = encontraMenor(responseDTO.getData().getTrips());
-
-                // Identificando a jornada
-                int index_trip = 0;
-                for (GeckoTrips trip : Trips) {
-
-                    if (trip == null) {
-                        System.err.println("[ERRO] Viagem nula encontrada na lista.");
-                        continue;
-                    } else {
-                        index_trip = trip.getPosition();
-                    }
-
-                    System.out.println("Posição: " + trip.getPosition());
-                }
-
-                GeckoJourneys journey = trip_menor_preco.getJourneys().get(index_trip);
-
-                // Extraindo valor do itinerário mais barato
-                BigDecimal precoDinheiro = journey.getCheapestFare()
-                        .getTotal()
-                        .getAmount();
-
-                String moeda = journey.getCheapestFare()
-                        .getTotal()
-                        .getCurrency();
-
-                // Extraindo preço em milhas
-                int precoMilhas = journey.getFares()
-                        .get(0)
-                        .getPointsOptions()
-                        .get(0)
-                        .getPoints();
-
-                System.out.println("=".repeat(40) + "\nViagem mais econômica (Dinheiro)");
-                System.out.println("Origem: " + trip_menor_preco.getOrigin());
-                System.out.println("Destino: " + trip_menor_preco.getDestination());
-                System.out.println("Número de paradas: " + journey.getStopsCount());
-                System.out.println("Preço: " + moeda + " " + String.format("%.2f", precoDinheiro));
-                System.out.println("Milhas: " + String.format("%d", precoMilhas));
-
                 // ====================================================================
                 // EXTRAÇÃO DE DADOS PARA COMPARAÇÃO DE MODALIDADES DE PAGAMENTO
                 // ====================================================================
@@ -197,9 +156,6 @@ public class Main {
 
                 System.out.println("[SISTEMA] Promoções e cotações extraidas com sucesso");
 
-                //=============================================================================================================
-                // Dados da passagem em milhas (simulação) *tal valor vem direto da pesquisa da gecko no site da smiles ou azul 
-                //double preco_passagem_milhas = 40000.0;
                 //=============================================================================================================
                 //Calculando valores chave               
                 // ============================================================
@@ -332,59 +288,94 @@ public class Main {
     // Função de extração de dados da API da GeckoAPI
     public static Gecko_Response scrapingData() {
 
-        // Verifica a chave da API
-        if (MY_API_KEY == null || MY_API_KEY.isEmpty()) {
-            System.err.println("[ERRO FATAL] MY_API_KEY não foi carregada do .env!");
+        System.out.println("\n" + "*=".repeat(50));
+        System.out.println("[SISTEMA] INICIANDO PESQUISA GECKO");
+        System.out.println("*=".repeat(50));
+
+        try {
+
+            // 1. Verifica a chave da API
+            if (MY_API_KEY == null || MY_API_KEY.trim().isEmpty()) {
+                System.err.println("[ERRO FATAL] MY_API_KEY não foi carregada do .env!");
+                return null;
+            }
+
+            System.out.println("[1/5] Chave da API validada.");
+
+            // 2. Instancia os objetos
+            System.out.println("[2/5] Estabelecendo objetos de Request...");
+
+            GeckoAPI geckoAPI = new GeckoAPI();
+            Gecko_Request requestDto = new Gecko_Request();
+
+            // 3. Configura a requisição
+            setRequest(geckoAPI, requestDto);
+
+            System.out.println("[3/5] Objeto Request configurado.");
+            System.out.println("[SISTEMA] Iniciando scraping...");
+
+            // 4. Executa a requisição HTTP
+            long inicio = System.currentTimeMillis();
+
+            Gecko_Response response = geckoAPI.extrairDados(
+                    MY_API_KEY,
+                    requestDto
+            );
+
+            long duracao = System.currentTimeMillis() - inicio;
+
+            System.out.println("[INFO] Tempo de execução: " + duracao + " ms");
+
+            // 5. Valida a resposta
+            if (response == null) {
+                System.err.println("[ERRO] A API Gecko retornou resposta nula.");
+                return null;
+            }
+
+            System.out.println("[4/5] Resposta recebida da Gecko.");
+
+            System.out.println("Request ID: " + response.getRequestId());
+            System.out.println("Execution ID: " + response.getExecutionId());
+
+            // Valida o objeto Data
+            if (response.getData() == null) {
+                System.err.println("[ERRO] Objeto Data não encontrado na resposta.");
+                return null;
+            }
+
+            var dados = response.getData();
+
+            // Verifica os itinerários
+            if (dados.getTrips() == null || dados.getTrips().isEmpty()) {
+                System.err.println("[ERRO] Nenhum itinerário encontrado.");
+                System.err.println("[INFO] Fonte: " + dados.getSource());
+                System.err.println("[INFO] Tipo de pesquisa: " + dados.getSearchType());
+                return null;
+            }
+
+            // Exibe informações da pesquisa
+            System.out.println("[5/5] Dados recebidos e validados.");
+
+            System.out.println("Link: " + dados.getUrl());
+            System.out.println("Fonte de Pesquisa: " + dados.getSource());
+            System.out.println("Tipo de Pesquisa: " + dados.getSearchType());
+            System.out.println("Quantidade de itinerários: " + dados.getTrips().size());
+
+            System.out.println("*=".repeat(50));
+            System.out.println("[SUCESSO] SCRAPING CONCLUÍDO!");
+            System.out.println("*=".repeat(50));
+
+            return response;
+
+        } catch (Exception e) {
+
+            System.err.println("[ERRO] Falha durante o scraping da Gecko: "
+                    + e.getMessage());
+
+            e.printStackTrace();
+
             return null;
         }
-
-        System.out.println("Estabelecendo Objeto de Request");
-
-        // Instanciando objetos
-        GeckoAPI geckoAPI = new GeckoAPI();
-        Gecko_Request requestDto = new Gecko_Request();
-
-        // Configurando Request
-        setRequest(geckoAPI, requestDto);
-
-        // Enviando Request
-        System.out.println("Iniciando scraping...");
-
-        Gecko_Response response = geckoAPI.extrairDados(
-                MY_API_KEY,
-                requestDto
-        );
-
-        // Verifica resposta nula
-        if (response == null) {
-            System.err.println("[ERRO] Resposta nula da API Gecko");
-            return null;
-        }
-
-        // Exibindo informações
-        System.out.println("Request ID: " + response.getRequestId());
-        System.out.println("Execution ID: " + response.getExecutionId());
-
-        if (response.getData() != null) {
-            System.out.println("Link: " + response.getData().getUrl());
-        }
-
-        // Verifica estrutura dos dados
-        if (response.getData() == null
-                || response.getData().getTrips() == null
-                || response.getData().getTrips().isEmpty()) {
-
-            System.err.println("[ERRO] Falha ao obter itinerários da API Gecko.");
-            return null;
-        }
-
-        // Sucesso
-        System.out.println("[SISTEMA] Dados extraídos com sucesso:");
-        System.out.println("Fonte de Pesquisa: " + response.getData().getSource());
-        System.out.println("Tipo de Pesquisa: " + response.getData().getSearchType());
-        System.out.println("*=*".repeat(50));
-
-        return response;
     }
 
     // Método para carregar as variáveis enviadas do flutter
@@ -750,26 +741,25 @@ public class Main {
         }
 
         for (GeckoTrips trip : trips) {
-
             if (trip == null || trip.getJourneys() == null) {
                 continue;
             }
-
             for (GeckoJourneys journey : trip.getJourneys()) {
-
                 if (journey == null || !journey.isAvailable()
                         || journey.getFares() == null) {
                     continue;
                 }
 
                 for (GeckoFares fare : journey.getFares()) {
-
                     if (fare == null || fare.getPointsOptions() == null) {
                         continue;
                     }
+                    double preco_passagem_reais = fare.getTotal() != null
+                            && fare.getTotal().getAmount() != null
+                            ? fare.getTotal().getAmount().doubleValue()
+                            : 0.0;
 
                     for (GeckoPointsOptions points : fare.getPointsOptions()) {
-
                         if (points == null) {
                             continue;
                         }
@@ -780,11 +770,6 @@ public class Main {
                                 && points.getDiscountedPoints() > 0
                                 ? points.getDiscountedPoints()
                                 : points.getPoints();
-                        double preco_passagem_reais
-                                = points.getTotalMoney() != null
-                                && points.getTotalMoney().getAmount() != null
-                                ? points.getTotalMoney().getAmount().doubleValue()
-                                : 0.0;
                         if (preco_passagem_milhas <= 0) {
                             continue;
                         }
