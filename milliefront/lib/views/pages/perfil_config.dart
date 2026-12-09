@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:milliefront/views/pages/login.dart';
+import 'package:milliefront/services/auth_service.dart';
+import 'package:provider/provider.dart';
 import 'package:milliefront/views/pages/perfil.dart';
 
 class PerfilConfig extends StatefulWidget {
@@ -40,7 +41,10 @@ class _PerfilConfigState extends State<StatefulWidget> {
                         );
                       },
                     ),
-                    Text('Configurações do Perfil', style: TextStyle(fontSize: 18)),
+                    Text(
+                      'Configurações do Perfil',
+                      style: TextStyle(fontSize: 18),
+                    ),
                   ],
                 ),
                 Column(
@@ -48,27 +52,38 @@ class _PerfilConfigState extends State<StatefulWidget> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(4.0),
-                      child: ElevatedButton(onPressed: () {
-                        
-                      },
-                      child: Text('Trocar de nome')),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(4.0),
-                      child: ElevatedButton(onPressed: () {
-                        
-                      }, child: Text('Trocar a foto de perfil')),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(4.0),
-                      child: ElevatedButton(onPressed: () {
-                        Navigator.push(context, MaterialPageRoute(builder: (context) => Login()));
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Color(0xffff5050),
-                        foregroundColor: Color(0xffeeeeee),
+                      child: ElevatedButton(
+                        onPressed: () {},
+                        child: Text('Trocar de nome'),
                       ),
-                      child: Text('Sair da conta')),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: ElevatedButton(
+                        onPressed: () {},
+                        child: Text('Trocar a foto de perfil'),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24.0),
+                      child: OutlinedButton(
+                        onPressed: () => context.read<AuthService>().logout(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.all(16.0),
+                              child: Text(
+                                'Logout',
+                                style: TextStyle(fontSize: 18),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),

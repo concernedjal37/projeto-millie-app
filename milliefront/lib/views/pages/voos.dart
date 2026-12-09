@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:dictionary_api_free/dictionary_api_free.dart';
 
 import 'dart:io';
 import 'dart:async';

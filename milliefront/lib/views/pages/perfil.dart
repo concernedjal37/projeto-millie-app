@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:milliefront/views/pages/historico_de_promocoes.dart';
 import 'package:milliefront/views/pages/notificacoes.dart';
 import 'package:milliefront/views/widget_tree.dart';
-import 'package:milliefront/views/pages/login.dart';
+import 'package:provider/provider.dart';
+import 'package:milliefront/services/auth_service.dart';
 
 class Perfil extends StatefulWidget {
   const Perfil({super.key});
@@ -92,20 +93,29 @@ class _PerfilState extends State<StatefulWidget> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(Icons.settings, color: Colors.black),
-                            ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => Login(),
-                                  ),
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Color(0xffff5050),
-                                foregroundColor: Color(0xffeeeeee),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 24.0,
                               ),
-                              child: Text('Sair da conta'),
+                              child: OutlinedButton(
+                                onPressed: () =>
+                                    context.read<AuthService>().logout(),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.red,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Padding(
+                                      padding: EdgeInsets.all(16.0),
+                                      child: Text(
+                                        'Logout',
+                                        style: TextStyle(fontSize: 18),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),

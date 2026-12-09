@@ -4,7 +4,7 @@ import 'package:milliefront/views/pages/historico_de_promocoes.dart';
 import 'package:milliefront/views/pages/home_page.dart';
 import 'package:milliefront/views/pages/notificacoes.dart';
 import 'package:milliefront/views/pages/perfil_config.dart';
-import 'package:milliefront/views/pages/login.dart';
+import 'package:milliefront/views/pages/login_page.dart';
 import 'package:milliefront/views/pages/perfil.dart';
 import 'package:milliefront/views/pages/configuracoes.dart';
 import 'package:milliefront/views/pages/promocao.dart';
@@ -17,7 +17,7 @@ List<Widget> pages = [
   Voos(),
   Promocao(),
   Cotacao(),
-  Login(),
+  LoginPage(),
   Perfil(),
   Configuracoes(),
   PerfilConfig(),
@@ -26,7 +26,7 @@ List<Widget> pages = [
 ];
 
 class WidgetTree extends StatelessWidget {
-  const new({super.key});
+  const WidgetTree({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +42,7 @@ class WidgetTree extends StatelessWidget {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => Login()),
+                  MaterialPageRoute(builder: (context) => LoginPage()),
                 );
               },
             ),
