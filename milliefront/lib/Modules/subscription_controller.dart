@@ -21,9 +21,17 @@ class SubscriptionController extends ChangeNotifier
   StreamSubscription<User?>? _authSub;
   StreamSubscription<bool>? _subscriptionSub;
   bool _isObservingLifecycle = false;
+  bool _isDisposed = false;
 
   set state(SubscriptionState newState) {
+    if (_isDisposed) return;
     _state = newState;
+    notifyListeners();
+  }
+
+  void _setActivePlan(bool active) {
+    if (_isDisposed || _hasActivePlan == active) return;
+    _hasActivePlan = active;
     notifyListeners();
   }
 
@@ -32,9 +40,10 @@ class SubscriptionController extends ChangeNotifier
 
     try {
       final products = await _subscriptionRepository.getProducts();
-      print('Products loaded: $products');
+      if (_isDisposed) return;
       state = SubscriptionLoaded(products: products);
     } catch (e) {
+      if (_isDisposed) return;
       state = SubscriptionFailure(message: e.toString());
     }
   }
@@ -45,37 +54,49 @@ class SubscriptionController extends ChangeNotifier
 
   Future<void> subscribe(ProductModel product) async {
     final url = await _subscriptionRepository.subscribe(product);
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    await refreshSubscriptionStatus();
+    final uri = Uri.tryParse(url);
+    if (uri == null) {
+      throw Exception('URL de assinatura inválida: $url');
+    }
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      throw Exception('Não foi possível abrir o checkout.');
+    }
   }
 
   Future<void> refreshSubscriptionStatus() async {
+    if (_isDisposed) return;
+    if (FirebaseAuth.instance.currentUser == null) {
+      _setActivePlan(false);
+      return;
+    }
+
     try {
       final active = await _subscriptionRepository.hasActiveSubscription();
-      if (_hasActivePlan != active) {
-        _hasActivePlan = active;
-        notifyListeners();
-      }
+      _setActivePlan(active);
     } catch (_) {}
   }
 
   void startWatchingSubscription() {
+    if (_isDisposed) return;
+
     if (!_isObservingLifecycle) {
       WidgetsBinding.instance.addObserver(this);
       _isObservingLifecycle = true;
     }
 
-    _authSub?.cancel();
-    _subscriptionSub?.cancel();
+    unawaited(_authSub?.cancel());
+    unawaited(_subscriptionSub?.cancel());
 
     _authSub = FirebaseAuth.instance.authStateChanges().listen((User? user) {
-      _subscriptionSub?.cancel();
+      unawaited(_subscriptionSub?.cancel());
+      _subscriptionSub = null;
+
+      if (_isDisposed) return;
 
       if (user == null) {
-        if (_hasActivePlan) {
-          _hasActivePlan = false;
-          notifyListeners();
-        }
+        _setActivePlan(false);
         return;
       }
 
@@ -83,17 +104,16 @@ class SubscriptionController extends ChangeNotifier
 
       _subscriptionSub = _subscriptionRepository
           .watchActiveSubscription()
-          .listen((active) {
-            if (_hasActivePlan != active) {
-              _hasActivePlan = active;
-              notifyListeners();
-            }
-          });
-    });
+          .listen(
+            (active) => _setActivePlan(active),
+            onError: (_) => _setActivePlan(false),
+          );
+    }, onError: (_) => _setActivePlan(false));
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_isDisposed) return;
     if (state == AppLifecycleState.resumed) {
       unawaited(refreshSubscriptionStatus());
     }
@@ -101,12 +121,13 @@ class SubscriptionController extends ChangeNotifier
 
   @override
   void dispose() {
+    _isDisposed = true;
     if (_isObservingLifecycle) {
       WidgetsBinding.instance.removeObserver(this);
       _isObservingLifecycle = false;
     }
-    _authSub?.cancel();
-    _subscriptionSub?.cancel();
+    unawaited(_authSub?.cancel());
+    unawaited(_subscriptionSub?.cancel());
     super.dispose();
   }
 }

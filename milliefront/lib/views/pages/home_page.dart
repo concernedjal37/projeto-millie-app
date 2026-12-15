@@ -277,6 +277,11 @@ class _HomePageState extends State<HomePage> {
                         height: 165,
                         width: 300,
                         fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.flight_takeoff,
+                          size: 64,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -323,8 +328,8 @@ class _HomePageState extends State<HomePage> {
                           ),
                           child: Container(
                             width: 200.0,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
                                 colors: [
                                   Color.fromARGB(255, 165, 165, 250),
                                   Color.fromARGB(255, 30, 30, 250),
@@ -332,26 +337,52 @@ class _HomePageState extends State<HomePage> {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
-                              image: DecorationImage(
-                                image: AssetImage(promo['imagem']!),
-                                fit: BoxFit.cover,
-                              ),
                             ),
-                            padding: const EdgeInsets.all(10.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Stack(
+                              fit: StackFit.expand,
                               children: [
-                                Text(
-                                  promo['titulo']!,
-                                  style: const TextStyle(
-                                    fontSize: 18.0,
-                                    fontWeight: FontWeight.bold,
+                                Image.asset(
+                                  promo['imagem']!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const SizedBox.shrink(),
+                                ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.black.withValues(alpha: 0.55),
+                                        Colors.black.withValues(alpha: 0.15),
+                                      ],
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 8.0),
-                                Text(
-                                  promo['descricao']!,
-                                  style: const TextStyle(fontSize: 14.0),
+                                Padding(
+                                  padding: const EdgeInsets.all(10.0),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        promo['titulo']!,
+                                        style: const TextStyle(
+                                          fontSize: 18.0,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8.0),
+                                      Text(
+                                        promo['descricao']!,
+                                        style: const TextStyle(
+                                          fontSize: 14.0,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -378,9 +409,12 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.person_outline),
+                        Icon(Icons.person_outline, color: Colors.white),
                         SizedBox(height: 4.0),
-                        Text('Perfil', style: TextStyle(fontSize: 12.0)),
+                        Text(
+                          'Perfil',
+                          style: TextStyle(fontSize: 12.0, color: Colors.white),
+                        ),
                       ],
                     ),
                   ),
