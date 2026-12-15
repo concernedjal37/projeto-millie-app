@@ -1,0 +1,4 @@
+-dontwarn com.mysql.**
+-dontwarn java.lang.management.**
+-dontwarn javax.management.**
+-dontwarn java.rmi.**
