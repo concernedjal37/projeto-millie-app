@@ -1,18 +1,28 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:milliefront/Modules/subscription_controller.dart';
+import 'package:milliefront/Modules/subscription_page.dart';
+import 'package:milliefront/views/pages/historico_pesquisas.dart';
+import 'package:milliefront/views/pages/perfil.dart';
 import 'package:milliefront/widgets/auth_check.dart';
 import 'package:provider/provider.dart';
-import 'package:milliefront/views/widget_tree.dart';
 
+import 'firebase_options.dart';
 import 'services/auth_service.dart';
 
 void main() async {
-  await WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
     MultiProvider(
-      providers: [ChangeNotifierProvider(create: (context) => AuthService())],
+      providers: [
+        ChangeNotifierProvider(create: (context) => AuthService()),
+        ChangeNotifierProvider(
+          create: (context) =>
+              SubscriptionController()..startWatchingSubscription(),
+        ),
+      ],
       child: const MyApp(),
     ),
   );
@@ -33,6 +43,11 @@ class MyApp extends StatelessWidget {
         ),
       ),
       home: AuthCheck(),
+      routes: {
+        '/subscription': (context) => const SubscriptionPage(),
+        '/Perfil': (context) => const Perfil(),
+        '/historico_pesquisas': (context) => const HistoricoDePesquisas(),
+      },
     );
   }
 }

@@ -47,11 +47,12 @@ class _NotificacoesState extends State<StatefulWidget> {
                     Padding(
                       padding: const EdgeInsets.all(4.0),
                       child: SwitchListTile.adaptive(
-                        title: Text('Notificações de recomendações de voos',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        title: Text(
+                          'Recomendações de voos',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         value: switch1,
                         onChanged: (bool value) {
@@ -64,11 +65,30 @@ class _NotificacoesState extends State<StatefulWidget> {
                     Padding(
                       padding: const EdgeInsets.all(4.0),
                       child: SwitchListTile.adaptive(
-                        title: Text('Notificações de recomendações de promoções e cotações',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        title: Text(
+                          'Recomendações de Promoções',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
+                        value: switch2,
+                        onChanged: (bool value) {
+                          setState(() {
+                            switch2 = value;
+                          });
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: SwitchListTile.adaptive(
+                        title: Text(
+                          'Recomendações de Cotações',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         value: switch2,
                         onChanged: (bool value) {

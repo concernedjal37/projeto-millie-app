@@ -10,6 +10,7 @@ import 'package:milliefront/views/pages/configuracoes.dart';
 import 'package:milliefront/views/pages/promocao.dart';
 import 'package:milliefront/views/pages/cotacao.dart';
 import 'package:milliefront/views/pages/voos.dart';
+import 'package:milliefront/Modules/subscription_page.dart';
 import 'package:milliefront/views/widgets/navbar_widget.dart';
 
 List<Widget> pages = [
@@ -23,6 +24,7 @@ List<Widget> pages = [
   PerfilConfig(),
   Notificacoes(),
   HistoricoDePromocoes(),
+  SubscriptionPage(),
 ];
 
 class WidgetTree extends StatelessWidget {
@@ -44,6 +46,14 @@ class WidgetTree extends StatelessWidget {
                   context,
                   MaterialPageRoute(builder: (context) => LoginPage()),
                 );
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.workspace_premium),
+              title: Text('Planos de Assinatura'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, '/subscription');
               },
             ),
             ListTile(

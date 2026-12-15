@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import 'dart:io';
-import 'dart:async';
+import 'package:milliefront/Modules/subscription_controller.dart';
+import 'package:milliefront/Modules/subscription_page.dart';
+import 'package:milliefront/views/pages/home_page.dart';
+import 'package:provider/provider.dart';
 
 import '../../services/java_worker_service.dart';
 
@@ -14,6 +20,9 @@ class Voos extends StatefulWidget {
 }
 
 class _VoosState extends State<Voos> {
+  static const int _freeMonthlyLimit = 10;
+  static const int _premiumMonthlyLimit = 30;
+
   final TextEditingController _origemController = TextEditingController();
   final TextEditingController _destinoController = TextEditingController();
   final TextEditingController _dataIdaController = TextEditingController();
@@ -30,8 +39,6 @@ class _VoosState extends State<Voos> {
 
   bool _enviando = false;
   bool _pesquisaRealizada = false;
-
-  // [ALTERAÇÃO 1] Lista dinâmica para receber as passagens retornadas pelo Java
   List<dynamic> _passagens = [];
 
   @override
@@ -73,7 +80,75 @@ class _VoosState extends State<Voos> {
     return 'R\$ ${numero.toStringAsFixed(2).replaceAll('.', ',')}';
   }
 
-  // [ALTERAÇÃO 2 e 3] Envia os parâmetros do formulário ao Java e recebe a lista de passagens
+  String _chaveMesAtual() {
+    final agora = DateTime.now();
+    final mes = agora.month.toString().padLeft(2, '0');
+    return '${agora.year}-$mes';
+  }
+
+  Future<int> _saldoRestanteNoMes(bool hasActivePlan) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final limite = hasActivePlan ? _premiumMonthlyLimit : _freeMonthlyLimit;
+    if (uid == null) return limite;
+
+    final snapshot = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('search_history')
+        .where('mesReferencia', isEqualTo: _chaveMesAtual())
+        .get();
+
+    final usadas = snapshot.docs.length;
+    return (limite - usadas).clamp(0, limite);
+  }
+
+  String _montarResumoValor(List<dynamic> passagens) {
+    if (passagens.isEmpty) return 'Sem resultados';
+
+    double? menorValor;
+    for (final item in passagens) {
+      if (item is Map) {
+        final raw = item['valor_original'] ?? item['valor_cotacao'];
+        final numero = raw is num
+            ? raw.toDouble()
+            : double.tryParse(raw?.toString() ?? '');
+        if (numero != null && (menorValor == null || numero < menorValor)) {
+          menorValor = numero;
+        }
+      }
+    }
+
+    if (menorValor == null) {
+      return '${passagens.length} opção(ões)';
+    }
+    return 'A partir de ${_formatarValor(menorValor)}';
+  }
+
+  Future<void> _salvarHistoricoPesquisa({
+    required String origem,
+    required String destino,
+    required String dataIda,
+    required int adultos,
+    required String resumoValor,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('search_history')
+        .add({
+          'origem': origem,
+          'destino': destino,
+          'dataIda': dataIda,
+          'adultos': adultos,
+          'resumoValor': resumoValor,
+          'mesReferencia': _chaveMesAtual(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+  }
+
   Future<void> _aoClicarPesquisar() async {
     final origem = _origemController.text.trim().toUpperCase();
     final destino = _destinoController.text.trim().toUpperCase();
@@ -93,13 +168,36 @@ class _VoosState extends State<Voos> {
       return;
     }
 
+    final hasActivePlan = context.read<SubscriptionController>().hasActivePlan;
+    final saldoRestante = await _saldoRestanteNoMes(hasActivePlan);
+
+    if (!mounted) return;
+
+    if (saldoRestante == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Seu saldo mensal de pesquisas acabou.'),
+          backgroundColor: Colors.red.shade700,
+          action: hasActivePlan
+              ? null
+              : SnackBarAction(
+                  label: 'Assinar',
+                  textColor: Colors.white,
+                  onPressed: () {
+                    SubscriptionPage.mostrar(context);
+                  },
+                ),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _enviando = true;
       _pesquisaRealizada = true;
     });
 
     try {
-      // Adapte JavaWorkerService.iniciarExtracao para aceitar esses parâmetros e retornar List>
       final resultado = await JavaWorkerService.iniciarExtracao(
         origem: origem,
         destino: destino,
@@ -112,9 +210,21 @@ class _VoosState extends State<Voos> {
 
       if (!mounted) return;
 
+      final resumoValor = _montarResumoValor(resultado);
+
       setState(() {
         _passagens = resultado;
       });
+
+      unawaited(
+        _salvarHistoricoPesquisa(
+          origem: origem,
+          destino: destino,
+          dataIda: dataIda,
+          adultos: adultos,
+          resumoValor: resumoValor,
+        ),
+      );
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -141,14 +251,15 @@ class _VoosState extends State<Voos> {
 
   InputDecoration _estiloCampo(String hint, {Widget? suffixIcon}) {
     return InputDecoration(
-      border: const OutlineInputBorder(),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
       isDense: true,
       filled: true,
       fillColor: Colors.grey[100],
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xd0000000), fontSize: 15.0),
+      hintStyle: const TextStyle(color: Color(0xd0000000), fontSize: 14.0),
       suffixIcon: suffixIcon,
+      suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
     );
   }
 
@@ -165,10 +276,10 @@ class _VoosState extends State<Voos> {
           children: [
             Flexible(
               child: Padding(
-                padding: const EdgeInsets.all(10.0),
+                padding: const EdgeInsets.all(12.0),
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10.0),
+                    borderRadius: BorderRadius.circular(12.0),
                     gradient: const LinearGradient(
                       colors: [Color(0xff367adf), Color(0xff394988)],
                       begin: Alignment.topLeft,
@@ -180,7 +291,12 @@ class _VoosState extends State<Voos> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(10.0),
+                        padding: const EdgeInsets.fromLTRB(
+                          12.0,
+                          14.0,
+                          12.0,
+                          10.0,
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -190,13 +306,13 @@ class _VoosState extends State<Voos> {
                               style: const TextStyle(color: Color(0xd0000000)),
                               decoration: _estiloCampo('Local de origem:'),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: _destinoController,
                               style: const TextStyle(color: Color(0xd0000000)),
                               decoration: _estiloCampo('Local de destino:'),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             Row(
                               children: [
                                 Expanded(
@@ -218,7 +334,7 @@ class _VoosState extends State<Voos> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: TextField(
                                     controller: _dataVoltaController,
@@ -229,13 +345,13 @@ class _VoosState extends State<Voos> {
                                       color: Color(0xd0000000),
                                     ),
                                     decoration: _estiloCampo(
-                                      'Volta (opcional):',
+                                      'Volta:',
                                       suffixIcon:
                                           _dataVoltaController.text.isNotEmpty
                                           ? IconButton(
                                               icon: const Icon(
                                                 Icons.clear,
-                                                color: Color(0xd0ffffff),
+                                                color: Color(0xd0000000),
                                                 size: 18,
                                               ),
                                               onPressed: () {
@@ -254,7 +370,7 @@ class _VoosState extends State<Voos> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 16),
                             Row(
                               children: [
                                 Expanded(
@@ -270,14 +386,17 @@ class _VoosState extends State<Voos> {
                                     decoration: _estiloCampo('Adultos')
                                         .copyWith(
                                           labelText: 'Adultos',
+                                          floatingLabelBehavior:
+                                              FloatingLabelBehavior.always,
                                           labelStyle: const TextStyle(
-                                            color: Color(0xd0000000),
-                                            fontSize: 15,
+                                            color: Colors.black,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
                                           ),
                                         ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: TextField(
                                     controller: _criancasController,
@@ -291,14 +410,17 @@ class _VoosState extends State<Voos> {
                                     decoration: _estiloCampo('Crianças')
                                         .copyWith(
                                           labelText: 'Crianças',
+                                          floatingLabelBehavior:
+                                              FloatingLabelBehavior.always,
                                           labelStyle: const TextStyle(
-                                            color: Color(0xd0000000),
-                                            fontSize: 15,
+                                            color: Colors.black,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
                                           ),
                                         ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: TextField(
                                     controller: _bebesController,
@@ -311,17 +433,23 @@ class _VoosState extends State<Voos> {
                                     ),
                                     decoration: _estiloCampo('Bebês').copyWith(
                                       labelText: 'Bebês',
+                                      floatingLabelBehavior:
+                                          FloatingLabelBehavior.always,
                                       labelStyle: const TextStyle(
-                                        color: Color(0xd0000000),
-                                        fontSize: 15,
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
                                       ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            Container(
-                              padding: const EdgeInsets.only(top: 8.0),
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 14.0,
+                                bottom: 4.0,
+                              ),
                               child: Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceEvenly,
@@ -353,13 +481,16 @@ class _VoosState extends State<Voos> {
                           ],
                         ),
                       ),
-                      // [ALTERAÇÃO 4] Lista dinâmica renderizando os dados vindos do Java
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12.0),
+                        child: AdBannerSlot(),
+                      ),
                       Flexible(
                         child: Container(
                           decoration: const BoxDecoration(
                             borderRadius: BorderRadius.vertical(
                               top: Radius.zero,
-                              bottom: Radius.circular(10.0),
+                              bottom: Radius.circular(12.0),
                             ),
                             color: Color(0x80353a4c),
                           ),
@@ -378,7 +509,7 @@ class _VoosState extends State<Voos> {
                                   ),
                                 )
                               : ListView.builder(
-                                  padding: const EdgeInsets.all(5.0),
+                                  padding: const EdgeInsets.all(8.0),
                                   itemCount: _passagens.length,
                                   itemBuilder: (context, index) {
                                     final item = _passagens[index];
